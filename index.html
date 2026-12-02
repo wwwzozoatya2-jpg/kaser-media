@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
 <style>
-/* ===== كاسر ميديا — premium dark-green & gold, Arabic RTL ===== */
+/* ===== كاسر — premium dark-green & gold, Arabic RTL ===== */
 :root{
   --bg0:#0a0d0b;
   --bg1:#101511;
@@ -432,7 +432,7 @@ a{color:var(--gold);text-decoration:none}
     <section class="screen on" id="s-search">
       <div class="hero">
         <div class="logo">ك</div>
-        <h1>كاسر ميديا</h1>
+        <h1>كاسر ميديا ميديا</h1>
         <p>ابحث، شغّل، وحمّل المحتوى المسموح في مكان واحد</p>
       </div>
 
@@ -507,7 +507,7 @@ a{color:var(--gold);text-decoration:none}
       <div class="note mt24">
         <b>كاسر ميديا</b> يحمّل فقط ما يسمح به أصحابه: ملفاتك الشخصية، الروابط المباشرة، والمحتوى المفتوح
         (المشاع الإبداعي والملك العام) مثل أرشيف الإنترنت وويكيميديا كومنز.
-        تحميل المحتوى من يوتيوب وسبوتفاي وإنستجرام وتيك توك غير متاح لأنه يخالف شروط هذه المنصات.
+        تحميل المحتوى من يوتيوب وسبوتفاي وساوند كلاود وفيميو وتويتش وإنستجرام وتيك توك غير متاح لأنه يخالف شروط هذه المنصات.
       </div>
     </section>
 
@@ -525,7 +525,7 @@ a{color:var(--gold);text-decoration:none}
       </div>
       <div class="note mt16">
         يلتزم كاسر ميديا بالمصادر المسموحة فقط: روابط الملفات المباشرة، ملفاتك، والمحتوى المفتوح
-        (CC / ملك عام). منصات البث (يوتيوب، سبوتفاي، إنستجرام، تيك توك) للتشغيل فقط.
+        (CC / ملك عام). منصات البث (يوتيوب، سبوتفاي، ساوند كلاود، فيميو، تويتش، إنستجرام، تيك توك) للتشغيل فقط.
       </div>
       <div class="section-label">قائمة الانتظار</div>
       <div id="queue"></div>
@@ -542,7 +542,7 @@ a{color:var(--gold);text-decoration:none}
         <div class="p-title" id="p-title"></div>
         <div class="p-artist" id="p-artist"></div>
         <div id="p-embed-wrap" class="p-embed mt16 hidden"><iframe id="p-frame" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>
-        <div class="note mt8 hidden" id="p-embed-note">إن ظهرت رسالة خطأ من يوتيوب، <a id="p-yt-open" target="_blank" rel="noopener" href="#">افتح الفيديو في يوتيوب مباشرة</a></div>
+        <div class="note mt8 hidden" id="p-embed-note">إن ظهرت رسالة خطأ من المنصة، <a id="p-yt-open" target="_blank" rel="noopener" href="#">افتح المحتوى في المنصة مباشرة</a></div>
         <div class="p-seek" id="p-seek-wrap">
           <input type="range" id="p-seek" min="0" max="1000" value="0">
           <div class="p-times"><span id="p-cur">0:00</span><span id="p-dur">0:00</span></div>
@@ -617,7 +617,7 @@ a{color:var(--gold);text-decoration:none}
           <button class="mini" id="set-clear-lib">🗑</button>
         </div>
       </div>
-      <div class="note mt16" style="text-align:center">كاسر ميديا · إصدار 1.0 · صُنع بعناية</div>
+      <div class="note mt16" style="text-align:center">كاسر ميديا · إصدار 1.2 · صُنع بعناية</div>
     </section>
 
   </main>
@@ -707,6 +707,8 @@ function detectPlatform(url) {
     if (/(^|\.)instagram\.com$/.test(h)) return 'instagram';
     if (/(^|\.)tiktok\.com$/.test(h)) return 'tiktok';
     if (/(^|\.)soundcloud\.com$/.test(h)) return 'soundcloud';
+    if (/(^|\.)vimeo\.com$/.test(h)) return 'vimeo';
+    if (/(^|\.)twitch\.tv$/.test(h)) return 'twitch';
     if (/(^|\.)facebook\.com$|(^|\.)fb\.watch$/.test(h)) return 'facebook';
     if (/(^|\.)archive\.org$/.test(h)) return 'archive';
     if (/(^|\.)wikimedia\.org$|(^|\.)wikipedia\.org$|(^|\.)wikimediafoundation\.org$/.test(h)) return 'wikimedia';
@@ -942,6 +944,9 @@ const SHORTCUTS = [
   { name: 'سبوتفاي',         icon: '🎵', url: 'https://open.spotify.com' },
   { name: 'أرشيف الإنترنت',  icon: '🏛', url: 'https://archive.org' },
   { name: 'ويكيميديا كومنز', icon: '🖼', url: 'https://commons.wikimedia.org' },
+  { name: 'ساوند كلاود',     icon: '☁️', url: 'https://soundcloud.com' },
+  { name: 'فيميو',           icon: '🎬', url: 'https://vimeo.com' },
+  { name: 'تويتش',           icon: '📺', url: 'https://www.twitch.tv' },
   { name: 'موسيقى مجانية',   icon: '🎼', url: 'https://pixabay.com/music/' }
 ];
 
@@ -992,6 +997,27 @@ async function routeUrl(url) {
     if (!emb) return toast('تعذّر قراءة رابط سبوتفاي');
     pushRecent(url);
     return openSpotifySheet(emb, url);
+  }
+  if (p === 'vimeo') {
+    const m = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+    if (!m) return toast('تعذّر قراءة رابط فيميو');
+    pushRecent(url);
+    return openVimeoSheet(m[1], url);
+  }
+  if (p === 'twitch') {
+    const parent = location.hostname || 'localhost';
+    const v = url.match(/twitch\.tv\/videos\/(\d+)/);
+    const c = url.match(/twitch\.tv\/([\w-]+)\/?$/);
+    let embed = null, label = '';
+    if (v) { embed = 'https://player.twitch.tv/?video=v' + v[1] + '&parent=' + parent + '&autoplay=false'; label = 'فيديو تويتش'; }
+    else if (c && !/^(directory|search|videos|clips|settings|downloads|subscriptions|wallet|p)$/.test(c[1])) { embed = 'https://player.twitch.tv/?channel=' + c[1] + '&parent=' + parent; label = 'بث مباشر'; }
+    if (!embed) return toast('تعذّر قراءة رابط تويتش');
+    pushRecent(url);
+    return openTwitchSheet(embed, url, label);
+  }
+  if (p === 'soundcloud') {
+    pushRecent(url);
+    return openScSheet(url);
   }
   if (p === 'archive') {
     const m = url.match(/archive\.org\/(details|download)\/([^/?#]+)/);
@@ -1120,6 +1146,68 @@ function openSpotifySheet(embedUrl, url) {
     showTab('music');
     $('#sp-embed').classList.remove('hidden');
     $('#sp-frame').src = embedUrl;
+  };
+}
+
+function openScSheet(url) {
+  const emb = 'https://w.soundcloud.com/player/?url=' + encodeURIComponent(url) +
+    '&color=%231db954&auto_play=false&show_teaser=false';
+  Sheet.open(
+    '<h3>تشغيل من ساوند كلاود</h3>' +
+    '<p class="s-sub">' + esc(url) + '</p>' +
+    '<div class="fmt sel"><div class="f-dot"></div><div class="f-body">' +
+      '<div class="f-name">تشغيل داخل التطبيق</div>' +
+      '<div class="f-meta">المشغّل الرسمي لساوند كلاود</div>' +
+    '</div><div class="f-size">مجاني</div></div>' +
+    '<div class="note red mt8">التحميل متاح فقط للمقاطع التي يتيحها صاحبها رسمياً من صفحة المقطع على ساوند كلاود.</div>' +
+    '<div class="s-actions">' +
+      '<button class="btn gold" id="sheet-play-sc">☁️ تشغيل الآن</button>' +
+      '<a class="btn ghost" target="_blank" rel="noopener" href="' + esc(url) + '">🌐 فتح في ساوند كلاود</a>' +
+    '</div>'
+  );
+  $('#sheet-play-sc').onclick = () => {
+    Sheet.close();
+    Player.playEmbed({ title: 'ساوند كلاود', sub: 'المشغّل الرسمي', src: emb, open: url, kind: 'audio' });
+  };
+}
+
+function openVimeoSheet(id, url) {
+  const emb = 'https://player.vimeo.com/video/' + id + '?autoplay=1';
+  Sheet.open(
+    '<h3>تشغيل من فيميو</h3>' +
+    '<p class="s-sub">' + esc(url) + '</p>' +
+    '<div class="fmt sel"><div class="f-dot"></div><div class="f-body">' +
+      '<div class="f-name">تشغيل داخل التطبيق</div>' +
+      '<div class="f-meta">المشغّل الرسمي لفيميو</div>' +
+    '</div><div class="f-size">مجاني</div></div>' +
+    '<div class="note red mt8">التحميل من فيميو متاح فقط إذا أتاحه صاحب الفيديو رسمياً من صفحته.</div>' +
+    '<div class="s-actions">' +
+      '<button class="btn gold" id="sheet-play-vm">🎬 تشغيل الآن</button>' +
+      '<a class="btn ghost" target="_blank" rel="noopener" href="' + esc(url) + '">🌐 فتح في فيميو</a>' +
+    '</div>'
+  );
+  $('#sheet-play-vm').onclick = () => {
+    Sheet.close();
+    Player.playEmbed({ title: 'فيميو', sub: 'المشغّل الرسمي', src: emb, open: url, kind: 'video' });
+  };
+}
+
+function openTwitchSheet(embed, url, label) {
+  Sheet.open(
+    '<h3>تشغيل من تويتش</h3>' +
+    '<p class="s-sub">' + esc(url) + '</p>' +
+    '<div class="fmt sel"><div class="f-dot"></div><div class="f-body">' +
+      '<div class="f-name">تشغيل داخل التطبيق</div>' +
+      '<div class="f-meta">المشغّل الرسمي لتويتش — ' + esc(label || '') + '</div>' +
+    '</div><div class="f-size">مجاني</div></div>' +
+    '<div class="s-actions">' +
+      '<button class="btn gold" id="sheet-play-tw">📺 تشغيل الآن</button>' +
+      '<a class="btn ghost" target="_blank" rel="noopener" href="' + esc(url) + '">🌐 فتح في تويتش</a>' +
+    '</div>'
+  );
+  $('#sheet-play-tw').onclick = () => {
+    Sheet.close();
+    Player.playEmbed({ title: 'تويتش', sub: label || 'المشغّل الرسمي', src: embed, open: url, kind: 'video' });
   };
 }
 
@@ -1590,8 +1678,18 @@ const Player = {
   },
 
   playYouTube(id) {
-    this.mode = 'youtube';
-    $('#audio').pause(); $('#video').pause();
+    this.playEmbed({
+      title: 'يوتيوب',
+      sub: 'المشغّل الرسمي',
+      src: 'https://www.youtube-nocookie.com/embed/' + id + '?rel=0&autoplay=1',
+      open: 'https://www.youtube.com/watch?v=' + id,
+      kind: 'video'
+    });
+  },
+
+  playEmbed(o) {
+    this.mode = 'embed';
+    $('#audio').pause(); $('#audioEq').pause(); $('#video').pause();
     $('#video').className = 'hidden';
     $('#p-art').classList.add('hidden');
     showTab('player');
@@ -1599,10 +1697,10 @@ const Player = {
     $('#player-ui').classList.remove('hidden');
     $('#p-seek-wrap').classList.add('hidden');
     $('#p-embed-wrap').classList.remove('hidden');
-    $('#p-title').textContent = 'يوتيوب';
-    $('#p-artist').textContent = 'المشغّل الرسمي';
-    $('#p-frame').src = 'https://www.youtube-nocookie.com/embed/' + id + '?rel=0&autoplay=1';
-    $('#p-yt-open').href = 'https://www.youtube.com/watch?v=' + id;
+    $('#p-title').textContent = o.title || 'تشغيل مضمّن';
+    $('#p-artist').textContent = o.sub || 'المشغّل الرسمي';
+    $('#p-frame').src = o.src;
+    $('#p-yt-open').href = o.open || '#';
     $('#p-embed-note').classList.remove('hidden');
     $('#p-queue').innerHTML = '';
     this._syncIcon();
@@ -1614,7 +1712,7 @@ const Player = {
   },
 
   toggle() {
-    if (this.mode === 'youtube') { toast('تحكم يوتيوب داخل المشغّل الرسمي'); return; }
+    if ((this.mode === 'youtube' || this.mode === 'embed')) { toast('تحكم يوتيوب داخل المشغّل الرسمي'); return; }
     const el = this.activeEl();
     if (!el.src) return;
     if (el.paused) el.play().catch(() => {});
@@ -1855,7 +1953,7 @@ function renderEq() {
 function renderPlayQueue() {
   const box = $('#p-queue');
   if (!box) return;
-  if (!Player.queue.length || Player.mode === 'youtube') { box.innerHTML = ''; return; }
+  if (!Player.queue.length || (Player.mode === 'youtube' || Player.mode === 'embed')) { box.innerHTML = ''; return; }
   box.innerHTML = '<div class="section-label">قائمة التشغيل</div>' +
     Player.queue.map((q, i) =>
       '<div class="q-row' + (i === Player.idx ? ' playing' : '') + '" data-i="' + i + '">' +
