@@ -1365,15 +1365,40 @@ async function doMusicSearch() {
    playback stays on the official YouTube embed; nothing is ripped or downloaded) ---------- */
 const YT_SP = { 'video,playlist,channel': '', video: '&sp=EgIQAQ%3D%3D', playlist: '&sp=EgIQAw%3D%3D', channel: '&sp=EgIQAg%3D%3D' };
 
-async function ytFetchMarkdown(ytUrl) {
+function ytCacheGet(url) {
+  try {
+    const c = JSON.parse(sessionStorage.getItem('ytc:' + url) || 'null');
+    if (c && Date.now() - c.t < 10 * 60 * 1000) return c.d;
+  } catch (e) {}
+  return null;
+}
+function ytCacheSet(url, d) {
+  try { sessionStorage.setItem('ytc:' + url, JSON.stringify({ t: Date.now(), d })); }
+  catch (e) {
+    try {
+      Object.keys(sessionStorage).filter(k => k.startsWith('ytc:')).slice(0, 15)
+        .forEach(k => sessionStorage.removeItem(k));
+      sessionStorage.setItem('ytc:' + url, JSON.stringify({ t: Date.now(), d }));
+    } catch (e2) {}
+  }
+}
+async function ytFetchMarkdown(ytUrl, force) {
+  if (force !== true) { const hit = ytCacheGet(ytUrl); if (hit) return hit; } // event objects are truthy; only literal true forces
   const ctrl = new AbortController();
   const to = setTimeout(() => ctrl.abort(), 25000);
   try {
     const r = await fetch('https://r.jina.ai/' + ytUrl, { signal: ctrl.signal });
     if (!r.ok) throw new Error('bad status ' + r.status);
-    return await r.text();
+    const txt = await r.text();
+    ytCacheSet(ytUrl, txt);
+    return txt;
   } finally { clearTimeout(to); }
 }
+function ytErrorBox(msg, retryFn) {
+  return '<div class="empty"><span class="big">📶</span>' + esc(msg) +
+    '<br><button class="btn gold mt8" id="yt-retry">إعادة المحاولة</button></div>';
+}
+function bindYtRetry(fn) { const b = $('#yt-retry'); if (b) b.onclick = fn; }
 
 function parseYtMarkdown(md) {
   const out = { videos: [], playlists: [], channels: [] };
@@ -1450,7 +1475,7 @@ function bindYtRows(box) {
 }
 
 /* ---------- YouTube tab ---------- */
-async function doYtSearch() {
+async function doYtSearch(force) {
   const q = $('#yt-q').value.trim();
   if (!q) return toast('اكتب كلمة أو الصق رابطاً');
   if (isUrl(q)) {
@@ -1469,7 +1494,7 @@ async function doYtSearch() {
   box.innerHTML = '<div class="section-label">نتائج البحث عن «' + esc(q) + '»</div>' +
     '<div class="skel"><div class="s-img"></div><div class="s-lines"><i></i><i></i></div></div>'.repeat(3);
   try {
-    const md = await ytFetchMarkdown('https://www.youtube.com/results?search_query=' + encodeURIComponent(q) + (YT_SP[ytType] || ''));
+    const md = await ytFetchMarkdown('https://www.youtube.com/results?search_query=' + encodeURIComponent(q) + (YT_SP[ytType] || ''), force);
     const r = parseYtMarkdown(md);
     let html = '<div class="section-label">نتائج البحث عن «' + esc(q) + '»</div>';
     let n = 0;
@@ -1493,28 +1518,30 @@ async function doYtSearch() {
     box.innerHTML = html;
     bindYtRows(box);
   } catch (e) {
-    box.innerHTML = '<div class="empty"><span class="big">📶</span>تعذّر تحميل النتائج — تحقق من الإنترنت وحاول مجدداً</div>';
+    box.innerHTML = ytErrorBox('النتائج تأخرت عن المعتاد — غالباً ضغط مؤقت على الخدمة', () => doYtSearch(true));
+    bindYtRetry(() => doYtSearch(true));
   }
 }
 
 /* trending on the YouTube tab (shown when no search yet) */
 let _ytHomeLoaded = false;
-async function loadYtHome() {
-  if (_ytHomeLoaded) return;
+async function loadYtHome(force) {
+  if (_ytHomeLoaded && force !== true) return;
   _ytHomeLoaded = true;
   const box = $('#yt-results');
   if (!box) return;
   box.innerHTML = '<div class="section-label">رائج الآن</div>' +
     '<div class="skel"><div class="s-img"></div><div class="s-lines"><i></i><i></i></div></div>'.repeat(3);
   try {
-    const md = await ytFetchMarkdown('https://www.youtube.com/results?search_query=' + encodeURIComponent('ترند') + '&sp=CAM%3D');
+    const md = await ytFetchMarkdown('https://www.youtube.com/results?search_query=' + encodeURIComponent('ترند') + '&sp=CAM%3D', force);
     const r = parseYtMarkdown(md);
     const vids = r.videos.slice(0, 15);
     box.innerHTML = '<div class="section-label">رائج الآن</div>' +
       (vids.length ? vids.map(ytVideoRow).join('') : '<div class="empty"><span class="big">▶️</span>لا توجد نتائج</div>');
     bindYtRows(box);
   } catch (e) {
-    box.innerHTML = '';
+    box.innerHTML = ytErrorBox('تعذّر تحميل الرائج الآن', null);
+    bindYtRetry(() => loadYtHome(true));
   }
 }
 /* ---------- YouTube tab: filter chips + platform chips + trending music ---------- */
@@ -1548,11 +1575,11 @@ let _muTrendLoaded = false;
 async function renderTrending(force) {
   const box = document.querySelector('#mu-trend');
   if (!box) return;
-  if (_muTrendLoaded && !force) return;
+  if (_muTrendLoaded && force !== true) return;
   _muTrendLoaded = true;
   box.innerHTML = '<div class="skel"><div class="s-img"></div><div class="s-lines"><i></i><i></i></div></div>'.repeat(3);
   try {
-    const md = await ytFetchMarkdown('https://www.youtube.com/results?search_query=' + encodeURIComponent('أغاني رائجة') + '&sp=EgIQAQ%3D%3D');
+    const md = await ytFetchMarkdown('https://www.youtube.com/results?search_query=' + encodeURIComponent('أغاني رائجة') + '&sp=EgIQAQ%3D%3D', force);
     const r = parseYtMarkdown(md);
     const vids = r.videos.slice(0, 12);
     box.innerHTML = vids.length
@@ -1560,7 +1587,8 @@ async function renderTrending(force) {
       : '<div class="empty"><span class="big">🎵</span>لا توجد نتائج حالياً</div>';
     $$('#mu-trend [data-mytid]').forEach(b => b.onclick = () => Player.playYouTube(b.dataset.mytid));
   } catch (e) {
-    box.innerHTML = '<div class="empty"><span class="big">📶</span>تعذّر التحميل — اسحب للمحاولة لاحقاً</div>';
+    box.innerHTML = ytErrorBox('تعذّر تحميل الأغاني الرائجة', null);
+    bindYtRetry(() => renderTrending(true));
   }
 }
 
