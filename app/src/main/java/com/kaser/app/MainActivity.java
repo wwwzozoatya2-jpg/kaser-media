@@ -16,7 +16,7 @@ import android.webkit.WebViewClient;
 
 public class MainActivity extends Activity {
 
-    private static final String HOME_URL = "https://wwwzozoatya2-jpg.github.io/kaser/";
+    private static final String HOME_URL = "https://wwwzozoatya2-jpg.github.io/kaser-media/";
 
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
