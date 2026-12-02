@@ -21,14 +21,6 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android 34 platform and build tools
-        run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-34" "build-tools;34.0.0"
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -43,15 +35,15 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: kaser-apk
+          name: kaser-media-apk
           path: app/build/outputs/apk/debug/app-debug.apk
 
       - name: Create release with APK
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
-          name: كاسر v1.0.${{ github.run_number }}
+          name: كاسر ميديا v1.0.${{ github.run_number }}
           body: |
-            تطبيق كاسر للأندرويد — حمّل ملف app-debug.apk وثبّته على جهازك (قد يطلب السماح بالتثبيت من مصادر غير معروفة).
-            Kaser Android app - download app-debug.apk and install it (allow installing from unknown sources if asked).
+            تطبيق كاسر ميديا للأندرويد — حمّل ملف app-debug.apk وثبّته على جهازك (قد يطلب السماح بالتثبيت من مصادر غير معروفة).
+            Kaser Media Android app - download app-debug.apk and install it (allow installing from unknown sources if asked).
           files: app/build/outputs/apk/debug/app-debug.apk
