@@ -413,6 +413,32 @@ a{color:var(--gold);text-decoration:none}
   .tabbar button:hover,.navbar button:hover{color:var(--txt)}
 }
 
+/* ---------- v1.4: keyless search UX ---------- */
+.result .r-thumb{position:relative;flex:0 0 92px;width:92px;height:60px;border-radius:12px;overflow:hidden;
+  background:linear-gradient(135deg,#12271d,#0a1a12);border:1px solid var(--line-soft);
+  display:grid;place-items:center}
+.result .r-thumb img{width:100%;height:100%;border:none;border-radius:0}
+.result .r-dur{position:absolute;left:5px;bottom:5px;background:rgba(0,0,0,.78);color:#fff;
+  font-size:.64rem;font-weight:700;padding:1px 6px;border-radius:6px;direction:ltr}
+.suggest{position:relative;z-index:30;background:var(--card);border:1px solid var(--line-soft);
+  border-radius:var(--r-md);margin-top:6px;overflow:hidden;box-shadow:0 12px 30px rgba(0,0,0,.4)}
+.suggest .sg-item{display:flex;align-items:center;gap:8px;width:100%;text-align:right;
+  padding:11px 14px;background:none;border:none;color:var(--txt);font-size:.9rem;font-weight:600;
+  border-bottom:1px solid var(--line-soft);cursor:pointer}
+.suggest .sg-item:last-child{border-bottom:none}
+.suggest .sg-item:active{background:var(--card2)}
+.skel{display:flex;gap:12px;align-items:center;padding:10px;border-radius:var(--r-md);
+  background:var(--card);border:1px solid var(--line-soft);margin-bottom:10px}
+.skel .s-img{width:92px;height:60px;border-radius:12px;flex:0 0 92px;
+  background:linear-gradient(90deg,var(--card2) 25%,var(--card) 50%,var(--card2) 75%);
+  background-size:200% 100%;animation:shimmer 1.4s infinite}
+.skel .s-lines{flex:1}
+.skel .s-lines i{display:block;height:11px;border-radius:6px;margin-bottom:9px;
+  background:linear-gradient(90deg,var(--card2) 25%,var(--card) 50%,var(--card2) 75%);
+  background-size:200% 100%;animation:shimmer 1.4s infinite}
+.skel .s-lines i:last-child{width:60%;margin-bottom:0}
+@keyframes shimmer{to{background-position:-200% 0}}
+
 </style>
 </head>
 <body>
@@ -442,6 +468,7 @@ a{color:var(--gold);text-decoration:none}
                placeholder="ابحث أو الصق رابطاً…" autocomplete="off">
         <button class="iconbtn" id="btn-paste" title="لصق من الحافظة">📋</button>
       </div>
+      <div class="suggest hidden" id="q-suggest"></div>
 
       <div class="btnrow">
         <button class="btn gold" id="btn-dl">⬇️ تحميل</button>
@@ -471,6 +498,7 @@ a{color:var(--gold);text-decoration:none}
                placeholder="رابط يوتيوب أو كلمة بحث…" autocomplete="off">
         <button class="iconbtn" id="yt-paste">📋</button>
       </div>
+      <div class="suggest hidden" id="yt-q-suggest"></div>
       <div class="chips mt8" id="yt-filters">
         <button class="chip goldline sel" data-ytf="video,playlist,channel">الكل</button>
         <button class="chip goldline" data-ytf="video">فيديوهات</button>
@@ -497,6 +525,7 @@ a{color:var(--gold);text-decoration:none}
                placeholder="أغنية، فنان، أو رابط سبوتفاي…" autocomplete="off">
         <button class="iconbtn" id="mu-paste">📋</button>
       </div>
+      <div class="suggest hidden" id="mu-q-suggest"></div>
       <div id="sp-embed" class="mt16 hidden">
         <div class="p-embed" style="aspect-ratio:auto;height:352px"><iframe id="sp-frame" allow="encrypted-media; autoplay" loading="lazy"></iframe></div>
         <div class="note mt8">تشغيل عبر المشغّل الرسمي لسبوتفاي.</div>
@@ -602,19 +631,6 @@ a{color:var(--gold);text-decoration:none}
       <div class="card">
         <div class="set-row">
           <div>
-            <div class="s-label">مفتاح YouTube API (اختياري)</div>
-            <div class="s-hint">يتيح البحث داخل التطبيق — مفتاح مجاني من Google Cloud</div>
-          </div>
-          <input type="password" id="set-ytkey" placeholder="AIza…">
-        </div>
-        <div class="set-row">
-          <div>
-            <div class="s-label">حفظ المفتاح</div>
-          </div>
-          <button class="mini gold" id="set-save">حفظ</button>
-        </div>
-        <div class="set-row">
-          <div>
             <div class="s-label">مسح سجل البحث</div>
           </div>
           <button class="mini" id="set-clear-recent">مسح</button>
@@ -627,7 +643,7 @@ a{color:var(--gold);text-decoration:none}
           <button class="mini" id="set-clear-lib">🗑</button>
         </div>
       </div>
-      <div class="note mt16" style="text-align:center">كاسر ميديا · إصدار 1.2 · صُنع بعناية</div>
+      <div class="note mt16" style="text-align:center">كاسر ميديا · إصدار 1.4 · صُنع بعناية</div>
     </section>
 
   </main>
@@ -835,6 +851,8 @@ function showTab(name) {
   $$('#navbar button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
   if (name === 'library') renderLibrary();
   if (name === 'downloads') renderQueue();
+  if (name === 'youtube' && typeof loadYtHome === 'function') loadYtHome();
+  if (name === 'music' && typeof renderTrending === 'function') renderTrending();
   if (typeof syncMiniPlayer === 'function') syncMiniPlayer();
 }
 
@@ -962,11 +980,20 @@ const SHORTCUTS = [
 
 /* "More" screen content */
 const MORE_SOURCES = [
-  { icon: '🏛', name: 'أرشيف الإنترنت', desc: 'ملايين الملفات الصوتية والمرئية المفتوحة والملك العام', url: 'https://archive.org' },
-  { icon: '🖼', name: 'ويكيميديا كومنز', desc: 'صوتيات ومرئيات حرة المرخّصة من مجتمع ويكيميديا', url: 'https://commons.wikimedia.org' },
-  { icon: '🎼', name: 'Pixabay Music', desc: 'موسيقى مجانية للاستخدام الشخصي والتجاري', url: 'https://pixabay.com/music/' },
-  { icon: '📚', name: 'LibriVox', desc: 'كتب صوتية في الملك العام بأصوات متطوعين', url: 'https://librivox.org' },
-  { icon: '🎙', name: 'Free Music Archive', desc: 'موسيقى مرخّصة بالمشاع الإبداعي', url: 'https://freemusicarchive.org' }
+  { group: 'تشغيل داخل التطبيق', icon: '▶️', name: 'يوتيوب', desc: 'بحث وتشغيل رسمي داخل التطبيق من تبويب يوتيوب', url: 'https://www.youtube.com' },
+  { group: 'تشغيل داخل التطبيق', icon: '🎧', name: 'سبوتفاي', desc: 'المشغّل الرسمي من تبويب الموسيقى', url: 'https://open.spotify.com' },
+  { group: 'تشغيل داخل التطبيق', icon: '☁️', name: 'ساوند كلاود', desc: 'الصق الرابط في البحث وسيُشغَّل بالمشغّل الرسمي', url: 'https://soundcloud.com' },
+  { group: 'تشغيل داخل التطبيق', icon: '🎬', name: 'فيميو', desc: 'الصق الرابط في البحث وسيُشغَّل بالمشغّل الرسمي', url: 'https://vimeo.com' },
+  { group: 'تشغيل داخل التطبيق', icon: '📺', name: 'تويتش', desc: 'الصق رابط القناة في البحث وسيُشغَّل بالمشغّل الرسمي', url: 'https://www.twitch.tv' },
+  { group: 'فتح في الموقع الرسمي', icon: '🎵', name: 'تيك توك', desc: 'يُفتح في الموقع الرسمي — التحميل غير متاح', url: 'https://www.tiktok.com' },
+  { group: 'فتح في الموقع الرسمي', icon: '📸', name: 'إنستجرام', desc: 'يُفتح في الموقع الرسمي — التحميل غير متاح', url: 'https://www.instagram.com' },
+  { group: 'فتح في الموقع الرسمي', icon: '👍', name: 'فيسبوك', desc: 'يُفتح في الموقع الرسمي — التحميل غير متاح', url: 'https://www.facebook.com' },
+  { group: 'فتح في الموقع الرسمي', icon: '✖️', name: 'إكس (تويتر)', desc: 'يُفتح في الموقع الرسمي — التحميل غير متاح', url: 'https://x.com' },
+  { group: 'تحميل مجاني وقانوني', icon: '🏛', name: 'أرشيف الإنترنت', desc: 'ملايين الملفات الصوتية والمرئية المفتوحة والملك العام', url: 'https://archive.org' },
+  { group: 'تحميل مجاني وقانوني', icon: '🖼', name: 'ويكيميديا كومنز', desc: 'صوتيات ومرئيات حرة المرخّصة من مجتمع ويكيميديا', url: 'https://commons.wikimedia.org' },
+  { group: 'تحميل مجاني وقانوني', icon: '🎼', name: 'Pixabay Music', desc: 'موسيقى مجانية للاستخدام الشخصي والتجاري', url: 'https://pixabay.com/music/' },
+  { group: 'تحميل مجاني وقانوني', icon: '📚', name: 'LibriVox', desc: 'كتب صوتية في الملك العام بأصوات متطوعين', url: 'https://librivox.org' },
+  { group: 'تحميل مجاني وقانوني', icon: '🎙', name: 'Free Music Archive', desc: 'موسيقى مرخّصة بالمشاع الإبداعي', url: 'https://freemusicarchive.org' }
 ];
 
 ;
@@ -1334,6 +1361,94 @@ async function doMusicSearch() {
   bindResultButtons(box);
 }
 
+/* ---------- keyless YouTube metadata (read-only search metadata via r.jina.ai reader;
+   playback stays on the official YouTube embed; nothing is ripped or downloaded) ---------- */
+const YT_SP = { 'video,playlist,channel': '', video: '&sp=EgIQAQ%3D%3D', playlist: '&sp=EgIQAw%3D%3D', channel: '&sp=EgIQAg%3D%3D' };
+
+async function ytFetchMarkdown(ytUrl) {
+  const ctrl = new AbortController();
+  const to = setTimeout(() => ctrl.abort(), 25000);
+  try {
+    const r = await fetch('https://r.jina.ai/' + ytUrl, { signal: ctrl.signal });
+    if (!r.ok) throw new Error('bad status ' + r.status);
+    return await r.text();
+  } finally { clearTimeout(to); }
+}
+
+function parseYtMarkdown(md) {
+  const out = { videos: [], playlists: [], channels: [] };
+  const seen = new Set();
+  // durations ride on the thumbnail image links: [![Image N](...) 4:01](...watch?v=ID...)
+  const dur = {};
+  md.replace(/\[![^\]]*\]\([^)]*\)\s*(\d{1,2}:\d{2}(?::\d{2})?)\]\(https:\/\/(?:www\.)?youtube\.com\/(?:watch\?v=|shorts\/)([\w-]{11})/g,
+    (m, d, id) => { dur[id] = d; return m; });
+  // channel avatars: [![Image N](yt3 img)](youtube.com/@handle)
+  const ava = {};
+  md.replace(/\[!\[[^\]]*\]\((https:\/\/yt3[^)]*)\)\]\(https:\/\/(?:www\.)?youtube\.com\/(@[\w.%~-]+|channel\/[\w-]+)\)/g,
+    (m, img, handle) => { ava[handle] = img; return m; });
+  const lines = md.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const L = lines[i];
+    let m = L.match(/^### \[([^\]]+)\]\(https:\/\/(?:www\.)?youtube\.com\/(?:watch\?v=|shorts\/)([\w-]{11})/);
+    if (m) {
+      const id = m[2];
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const title = m[1].trim();
+      if (/^Mix\s*-\s*/i.test(title)) continue; // auto-generated radio mixes
+      let meta = '';
+      for (let j = i + 1; j < Math.min(i + 4, lines.length); j++) {
+        const t = lines[j].trim();
+        if (t && !t.startsWith('[') && !t.startsWith('#') && !t.startsWith('!')) { meta = t; break; }
+      }
+      out.videos.push({ id, title, meta, duration: dur[id] || '', thumb: 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg' });
+      continue;
+    }
+    m = L.match(/^### \[([^\]]+)\]\(https:\/\/(?:www\.)?youtube\.com\/playlist\?list=([\w-]+)[^)]*\)/);
+    if (m) {
+      const id = m[2];
+      if (seen.has(id)) continue;
+      seen.add(id);
+      out.playlists.push({ id, title: m[1].trim() });
+      continue;
+    }
+    // channel text links (no ### prefix in channel-filtered results)
+    m = L.match(/^\[([^\]!][^\]]*)\]\(https:\/\/(?:www\.)?youtube\.com\/(@[\w.%~-]+|channel\/[\w-]+)\)\s*$/);
+    if (m) {
+      const handle = m[2];
+      if (seen.has(handle)) continue;
+      seen.add(handle);
+      let txt = m[1];
+      const atIdx = txt.indexOf(' @');
+      let title = atIdx > 0 ? txt.slice(0, atIdx) : txt;
+      const half = Math.floor(title.length / 2);
+      if (title.length > 1 && title.slice(0, half).trim() === title.slice(half).trim()) title = title.slice(0, half).trim();
+      const sm = txt.match(/\u2022?([\d.]+[KMB]?)\s*subscribers/);
+      out.channels.push({ id: handle, title, subs: sm ? sm[1] + ' مشترك' : '', thumb: ava[handle] || '' });
+    }
+  }
+  return out;
+}
+
+function ytVideoRow(v) {
+  return '<div class="result">' +
+    '<div class="r-thumb"><img src="' + esc(v.thumb) + '" loading="lazy" alt="" onerror="this.style.visibility=\'hidden\'">' +
+      (v.duration ? '<span class="r-dur">' + esc(v.duration) + '</span>' : '') + '</div>' +
+    '<div class="r-body"><div class="r-title">' + esc(v.title) + '</div><div class="r-sub">' + esc(v.meta || '') + '</div></div>' +
+    '<div class="r-actions"><button class="mini gold" data-ytid="' + esc(v.id) + '" title="تشغيل داخل التطبيق">▶</button></div>' +
+  '</div>';
+}
+
+function bindYtRows(box) {
+  $$('[data-ytid]', box).forEach(b => b.onclick = () => {
+    $('#yt-player').classList.remove('hidden');
+    $('#yt-frame').src = 'https://www.youtube-nocookie.com/embed/' + b.dataset.ytid + '?rel=0&autoplay=1';
+    $('#yt-open').href = 'https://www.youtube.com/watch?v=' + b.dataset.ytid;
+    showTab('youtube');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+}
+
 /* ---------- YouTube tab ---------- */
 async function doYtSearch() {
   const q = $('#yt-q').value.trim();
@@ -1348,44 +1463,60 @@ async function doYtSearch() {
     }
     return routeUrl(q);
   }
-  const key = Store.get('ytkey', '');
+  hideSuggest();
   const box = $('#yt-results');
-  if (!key) {
-    box.innerHTML =
-      '<div class="card mt8" style="text-align:center;padding:26px 18px">' +
-        '<div style="font-size:2rem">▶️</div>' +
-        '<p style="margin:12px 0;color:var(--muted);line-height:1.8">شاهد نتائج البحث في يوتيوب مباشرة،<br>أو أضف مفتاح API مجاني من الإعدادات للبحث داخل التطبيق.</p>' +
-        '<a class="btn gold" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=' + encodeURIComponent(q) + '">▶️ فتح النتائج في يوتيوب</a>' +
-      '</div>';
-    return;
-  }
-  box.innerHTML = '<div class="skel"><div class="s-img"></div><div class="s-lines"><i></i><i></i></div></div>'.repeat(3);
+  const ytType = (document.querySelector('#yt-filters .chip.sel') || { dataset: {} }).dataset.ytf || 'video';
+  box.innerHTML = '<div class="section-label">نتائج البحث عن «' + esc(q) + '»</div>' +
+    '<div class="skel"><div class="s-img"></div><div class="s-lines"><i></i><i></i></div></div>'.repeat(3);
   try {
-    const ytType = (document.querySelector('#yt-filters .chip.sel') || {}).dataset ? document.querySelector('#yt-filters .chip.sel').dataset.ytf : 'video';
-    const j = await getJSON('https://www.googleapis.com/youtube/v3/search?part=snippet&type=' + ytType + '&maxResults=12&key=' +
-      encodeURIComponent(key) + '&q=' + encodeURIComponent(q));
-    const items = (j.items || []);
-    box.innerHTML = items.length ? items.map(v => {
-      const id = v.id && v.id.videoId;
-      const sn = v.snippet || {};
-      return '<div class="result">' +
-        '<img src="' + esc((sn.thumbnails && sn.thumbnails.medium && sn.thumbnails.medium.url) || '') + '" loading="lazy" alt="">' +
-        '<div class="r-body"><div class="r-title">' + esc(sn.title) + '</div><div class="r-sub">' + esc(sn.channelTitle) + '</div></div>' +
-        '<div class="r-actions"><button class="mini gold" data-ytid="' + esc(id) + '">▶</button></div>' +
-      '</div>';
-    }).join('') : '<div class="empty"><span class="big">▶️</span>لا توجد نتائج</div>';
-    $$('[data-ytid]', box).forEach(b => b.onclick = () => {
-      $('#yt-player').classList.remove('hidden');
-      $('#yt-frame').src = 'https://www.youtube-nocookie.com/embed/' + b.dataset.ytid + '?rel=0&autoplay=1';
-      $('#yt-open').href = 'https://www.youtube.com/watch?v=' + b.dataset.ytid;
-      showTab('youtube');
-    });
+    const md = await ytFetchMarkdown('https://www.youtube.com/results?search_query=' + encodeURIComponent(q) + (YT_SP[ytType] || ''));
+    const r = parseYtMarkdown(md);
+    let html = '<div class="section-label">نتائج البحث عن «' + esc(q) + '»</div>';
+    let n = 0;
+    if (ytType === 'channel') {
+      html += r.channels.length ? r.channels.map(c =>
+        '<div class="result"><div class="r-thumb">' +
+          (c.thumb ? '<img src="' + esc(c.thumb) + '" loading="lazy" alt="" onerror="this.remove()">' : '<span style="font-size:1.6rem">📺</span>') + '</div>' +
+        '<div class="r-body"><div class="r-title">' + esc(c.title) + '</div><div class="r-sub">قناة' + (c.subs ? ' • ' + esc(c.subs) : '') + '</div></div>' +
+        '<div class="r-actions"><a class="mini" target="_blank" rel="noopener" href="https://www.youtube.com/' + esc(c.id) + '">فتح</a></div></div>').join('')
+        : '<div class="empty"><span class="big">📺</span>لا توجد قنوات بهذا الاسم</div>';
+    } else if (ytType === 'playlist') {
+      html += r.playlists.length ? r.playlists.map(p =>
+        '<div class="result"><div class="r-thumb"><span style="font-size:1.6rem">🎧</span></div>' +
+        '<div class="r-body"><div class="r-title">' + esc(p.title) + '</div><div class="r-sub">قائمة تشغيل</div></div>' +
+        '<div class="r-actions"><a class="mini" target="_blank" rel="noopener" href="https://www.youtube.com/playlist?list=' + esc(p.id) + '">فتح</a></div></div>').join('')
+        : '<div class="empty"><span class="big">🎧</span>لا توجد قوائم بهذا الاسم</div>';
+    } else {
+      const vids = r.videos.slice(0, 15);
+      html += vids.length ? vids.map(ytVideoRow).join('') : '<div class="empty"><span class="big">▶️</span>لا توجد نتائج</div>';
+    }
+    box.innerHTML = html;
+    bindYtRows(box);
   } catch (e) {
-    box.innerHTML = '<div class="note red">تعذّر البحث. تأكد من صحة مفتاح API في الإعدادات.</div>';
+    box.innerHTML = '<div class="empty"><span class="big">📶</span>تعذّر تحميل النتائج — تحقق من الإنترنت وحاول مجدداً</div>';
   }
 }
 
-
+/* trending on the YouTube tab (shown when no search yet) */
+let _ytHomeLoaded = false;
+async function loadYtHome() {
+  if (_ytHomeLoaded) return;
+  _ytHomeLoaded = true;
+  const box = $('#yt-results');
+  if (!box) return;
+  box.innerHTML = '<div class="section-label">رائج الآن</div>' +
+    '<div class="skel"><div class="s-img"></div><div class="s-lines"><i></i><i></i></div></div>'.repeat(3);
+  try {
+    const md = await ytFetchMarkdown('https://www.youtube.com/results?search_query=' + encodeURIComponent('ترند') + '&sp=CAM%3D');
+    const r = parseYtMarkdown(md);
+    const vids = r.videos.slice(0, 15);
+    box.innerHTML = '<div class="section-label">رائج الآن</div>' +
+      (vids.length ? vids.map(ytVideoRow).join('') : '<div class="empty"><span class="big">▶️</span>لا توجد نتائج</div>');
+    bindYtRows(box);
+  } catch (e) {
+    box.innerHTML = '';
+  }
+}
 /* ---------- YouTube tab: filter chips + platform chips + trending music ---------- */
 const YT_SITES = [
   { name: 'Google',    url: q => 'https://www.google.com/search?q=' + q },
@@ -1412,32 +1543,69 @@ function renderYtChips() {
   });
 }
 
-/* Trending music via the user's free YouTube API key (official embed playback only) */
-async function renderTrending() {
+/* Trending music, keyless (official embed playback only) */
+let _muTrendLoaded = false;
+async function renderTrending(force) {
   const box = document.querySelector('#mu-trend');
   if (!box) return;
-  const key = Store.get('ytkey', '');
-  if (!key) {
-    box.innerHTML = '<div class="note">أضف مفتاح YouTube API المجاني من الإعدادات لعرض الأغاني الرائجة هنا — التشغيل يتم عبر المشغّل الرسمي داخل التطبيق.</div>';
-    return;
-  }
-  box.innerHTML = '<div class="note">جارٍ تحميل الأغاني الرائجة…</div>';
+  if (_muTrendLoaded && !force) return;
+  _muTrendLoaded = true;
+  box.innerHTML = '<div class="skel"><div class="s-img"></div><div class="s-lines"><i></i><i></i></div></div>'.repeat(3);
   try {
-    const j = await getJSON('https://www.googleapis.com/youtube/v3/videos?part=snippet&chart=mostPopular&videoCategoryId=10&regionCode=EG&maxResults=12&key=' + encodeURIComponent(key));
-    const items = (j.items || []);
-    if (!items.length) { box.innerHTML = '<div class="note">لا توجد نتائج حالياً.</div>'; return; }
-    box.innerHTML = items.map(v =>
-      '<div class="result">' +
-        '<img src="' + esc(v.snippet.thumbnails && v.snippet.thumbnails.medium ? v.snippet.thumbnails.medium.url : '') + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">' +
-        '<div class="r-body"><div class="r-title">' + esc(v.snippet.title) + '</div>' +
-        '<div class="r-sub">' + esc(v.snippet.channelTitle || '') + '</div></div>' +
-        '<button class="mini gold" data-tyt="' + esc(v.id) + '">▶</button>' +
-      '</div>'
-    ).join('');
-    $$('#mu-trend [data-tyt]').forEach(b => b.onclick = () => Player.playYouTube(b.dataset.tyt));
+    const md = await ytFetchMarkdown('https://www.youtube.com/results?search_query=' + encodeURIComponent('أغاني رائجة') + '&sp=EgIQAQ%3D%3D');
+    const r = parseYtMarkdown(md);
+    const vids = r.videos.slice(0, 12);
+    box.innerHTML = vids.length
+      ? vids.map(v => ytVideoRow(v).replace('data-ytid', 'data-mytid')).join('')
+      : '<div class="empty"><span class="big">🎵</span>لا توجد نتائج حالياً</div>';
+    $$('#mu-trend [data-mytid]').forEach(b => b.onclick = () => Player.playYouTube(b.dataset.mytid));
   } catch (e) {
-    box.innerHTML = '<div class="note red">تعذّر تحميل الأغاني الرائجة — تحقق من المفتاح في الإعدادات.</div>';
+    box.innerHTML = '<div class="empty"><span class="big">📶</span>تعذّر التحميل — اسحب للمحاولة لاحقاً</div>';
   }
+}
+
+/* ---------- keyless autocomplete (YouTube suggestions over JSONP) ---------- */
+let _sgSeq = 0;
+function ytSuggest(q, cb) {
+  const id = 'sgcb' + (++_sgSeq);
+  const sc = document.createElement('script');
+  const done = (arr) => { try { delete window[id]; } catch (e) {} sc.remove(); cb(arr || []); };
+  window[id] = (data) => done((data && data[1]) || []);
+  sc.onerror = () => done([]);
+  sc.src = 'https://suggestqueries.google.com/complete/search?client=chrome&ds=yt&hl=ar&q=' +
+    encodeURIComponent(q) + '&jsonp=' + id;
+  document.head.appendChild(sc);
+  setTimeout(() => { if (window[id]) done([]); }, 6000);
+}
+
+function hideSuggest() {
+  $$('.suggest').forEach(d => d.classList.add('hidden'));
+}
+
+function wireSuggest(inputSel, boxSel, onSearch) {
+  const inp = $(inputSel), box = $(boxSel);
+  if (!inp || !box) return;
+  let t = null;
+  inp.addEventListener('input', () => {
+    clearTimeout(t);
+    const q = inp.value.trim();
+    if (q.length < 2 || isUrl(q)) { box.classList.add('hidden'); return; }
+    t = setTimeout(() => {
+      ytSuggest(q, (items) => {
+        const list = items.slice(0, 8);
+        if (!list.length || inp.value.trim() !== q) { box.classList.add('hidden'); return; }
+        box.innerHTML = list.map(x => '<button class="sg-item" type="button">🔍 ' + esc(x) + '</button>').join('');
+        box.classList.remove('hidden');
+        $$('.sg-item', box).forEach((b, i) => b.onclick = () => {
+          inp.value = list[i];
+          box.classList.add('hidden');
+          if (onSearch) onSearch();
+        });
+      });
+    }, 300);
+  });
+  inp.addEventListener('blur', () => setTimeout(() => box.classList.add('hidden'), 250));
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') box.classList.add('hidden'); });
 }
 ;
 /* ===== كاسر ميديا — download engine: queue, live progress, IndexedDB library ===== */
@@ -2147,15 +2315,20 @@ async function renderLibrary() {
 
 /* ---------- more screen ---------- */
 function renderMore() {
-  $('#more-list').innerHTML = MORE_SOURCES.map(s =>
-    '<a class="result" target="_blank" rel="noopener" href="' + esc(s.url) + '" style="display:flex">' +
-      '<div class="q-ic" style="width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font-size:1.3rem;background:rgba(233,194,95,.1);border:1px solid var(--line)">' + s.icon + '</div>' +
-      '<div class="r-body" style="padding-right:12px">' +
-        '<div class="r-title">' + esc(s.name) + '</div>' +
-        '<div class="r-sub" style="white-space:normal">' + esc(s.desc) + '</div>' +
-      '</div>' +
-      '<span style="color:var(--gold);align-self:center">↗</span>' +
-    '</a>'
+  const groups = {};
+  MORE_SOURCES.forEach(s => { (groups[s.group] = groups[s.group] || []).push(s); });
+  $('#more-list').innerHTML = Object.keys(groups).map(g =>
+    '<div class="section-label">' + esc(g) + '</div>' +
+    groups[g].map(s =>
+      '<a class="result" target="_blank" rel="noopener" href="' + esc(s.url) + '" style="display:flex">' +
+        '<div class="q-ic" style="width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font-size:1.3rem;background:rgba(233,194,95,.1);border:1px solid var(--line)">' + s.icon + '</div>' +
+        '<div class="r-body" style="padding-right:12px">' +
+          '<div class="r-title">' + esc(s.name) + '</div>' +
+          '<div class="r-sub" style="white-space:normal">' + esc(s.desc) + '</div>' +
+        '</div>' +
+        '<span style="color:var(--gold);align-self:center">↗</span>' +
+      '</a>'
+    ).join('')
   ).join('');
 }
 
@@ -2168,12 +2341,6 @@ function renderShortcuts() {
 
 /* ---------- settings ---------- */
 function initSettings() {
-  $('#set-ytkey').value = Store.get('ytkey', '');
-  $('#set-save').onclick = () => {
-    Store.set('ytkey', $('#set-ytkey').value.trim());
-    toast('تم حفظ الإعدادات');
-    renderTrending();
-  };
   $('#set-clear-recent').onclick = () => { Store.del('recent'); renderRecent(); toast('تم مسح السجل'); };
   $('#set-clear-lib').onclick = async () => {
     await DB.clear();
@@ -2252,6 +2419,11 @@ document.addEventListener('DOMContentLoaded', () => {
   renderTrending();
   renderRecent();
   renderMore();
+
+  /* autocomplete suggestions */
+  wireSuggest('#q', '#q-suggest', doSearch);
+  wireSuggest('#yt-q', '#yt-q-suggest', doYtSearch);
+  wireSuggest('#mu-q', '#mu-q-suggest', doMusicSearch);
   renderQueue();
   renderLibrary();
   initSettings();
