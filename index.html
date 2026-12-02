@@ -670,6 +670,7 @@ a{color:var(--gold);text-decoration:none}
   <div class="m-btns">
     <button id="mp-toggle" class="gold">⏸</button>
     <button id="mp-expand" title="فتح المشغّل">⤢</button>
+    <button id="mp-close" title="إيقاف">✕</button>
   </div>
 </div>
 
@@ -1884,7 +1885,7 @@ const Player = {
 
   _mediaMode(item, el) {
     this.mode = 'media';
-    $('#p-frame').src = '';
+    $('#p-frame').removeAttribute('src');
     $('#p-embed-wrap').classList.add('hidden');
     $('#p-embed-note').classList.add('hidden');
     $('#p-seek-wrap').classList.remove('hidden');
@@ -2052,7 +2053,7 @@ const Player = {
     this.clearSleep(true);
     this.sleep.until = Date.now() + min * 60000;
     this.sleep.timer = setTimeout(() => {
-      $('#audio').pause(); $('#video').pause();
+      $('#audio').pause(); $('#audioEq').pause(); $('#video').pause();
       this._syncIcon();
       this.clearSleep(true);
       toast('توقف التشغيل — مؤقّت النوم');
@@ -2234,18 +2235,41 @@ function renderPlayQueue() {
 function syncMiniPlayer() {
   const mp = $('#miniplayer');
   const onPlayerTab = $('#s-player').classList.contains('on');
+  const isEmbed = Player.mode === 'embed' && !!($('#p-frame') && $('#p-frame').getAttribute('src'));
   const hasMedia = Player.mode === 'media' && Player.idx >= 0 && Player.queue[Player.idx];
-  if (hasMedia && !onPlayerTab) {
-    const item = Player.queue[Player.idx];
-    $('#mp-title').textContent = item.title || '';
-    $('#mp-sub').textContent = item.artist || '';
-    const img = $('#mp-art');
-    if (item.art) { img.src = item.art; img.style.display = ''; }
-    else img.style.display = 'none';
+  if ((hasMedia || isEmbed) && !onPlayerTab) {
+    if (isEmbed) {
+      $('#mp-title').textContent = $('#p-title').textContent || '';
+      $('#mp-sub').textContent = $('#p-artist').textContent || '';
+      $('#mp-art').style.display = 'none';
+      $('#mp-toggle').style.display = 'none';
+    } else {
+      const item = Player.queue[Player.idx];
+      $('#mp-title').textContent = item.title || '';
+      $('#mp-sub').textContent = item.artist || '';
+      const img = $('#mp-art');
+      if (item.art) { img.src = item.art; img.style.display = ''; }
+      else img.style.display = 'none';
+      $('#mp-toggle').style.display = '';
+    }
     mp.classList.add('on');
   } else {
     mp.classList.remove('on');
   }
+}
+
+/* stop/close from the mini player: pauses media, stops embeds outright */
+function miniPlayerClose() {
+  if (Player.mode === 'embed') {
+    $('#p-frame').removeAttribute('src');
+    Player.mode = null;
+    $('#player-ui').classList.add('hidden');
+    $('#player-idle').classList.remove('hidden');
+  } else {
+    Player.activeEl().pause();
+  }
+  Player._syncIcon();
+  syncMiniPlayer();
 }
 
 /* ---------- wiring ---------- */
@@ -2257,16 +2281,20 @@ function initPlayer() {
   [audio, audioEq, video].forEach(el => {
     el.addEventListener('play',  () => { Player._syncIcon(); });
     el.addEventListener('pause', () => { Player._syncIcon(); });
-    el.addEventListener('ended', () => Player.next());
+    el.addEventListener('ended', () => { if (el === Player.activeEl()) Player.next(); });
     el.addEventListener('timeupdate', () => {
-      if (!el.duration) return;
+      if (el !== Player.activeEl() || !el.duration) return;
       seek.value = Math.round(el.currentTime / el.duration * 1000);
       $('#p-cur').textContent = fmtTime(el.currentTime);
       $('#p-dur').textContent = fmtTime(el.duration);
       Player._checkAb();
-      /* persist resume position */
-      const item = Player.queue[Player.idx];
-      if (item) Store.set('pos_' + item.url, Math.floor(el.currentTime));
+      /* persist resume position, throttled to one write per 5s */
+      const now = Date.now();
+      if (!Player._lastPosSave || now - Player._lastPosSave > 5000) {
+        Player._lastPosSave = now;
+        const item = Player.queue[Player.idx];
+        if (item) Store.set('pos_' + item.url, Math.floor(el.currentTime));
+      }
     });
   });
 
@@ -2286,6 +2314,7 @@ function initPlayer() {
 
   $('#mp-toggle').onclick = () => Player.toggle();
   $('#mp-expand').onclick = () => { showTab('player'); syncMiniPlayer(); };
+  $('#mp-close').onclick = () => miniPlayerClose();
 
   renderEq();
 }
