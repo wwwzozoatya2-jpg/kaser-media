@@ -432,7 +432,7 @@ a{color:var(--gold);text-decoration:none}
     <section class="screen on" id="s-search">
       <div class="hero">
         <div class="logo">ك</div>
-        <h1>كاسر ميديا ميديا</h1>
+        <h1>كاسر ميديا</h1>
         <p>ابحث، شغّل، وحمّل المحتوى المسموح في مكان واحد</p>
       </div>
 
@@ -471,6 +471,13 @@ a{color:var(--gold);text-decoration:none}
                placeholder="رابط يوتيوب أو كلمة بحث…" autocomplete="off">
         <button class="iconbtn" id="yt-paste">📋</button>
       </div>
+      <div class="chips mt8" id="yt-filters">
+        <button class="chip goldline sel" data-ytf="video,playlist,channel">الكل</button>
+        <button class="chip goldline" data-ytf="video">فيديوهات</button>
+        <button class="chip goldline" data-ytf="playlist">القوائم</button>
+        <button class="chip goldline" data-ytf="channel">القنوات</button>
+      </div>
+      <div class="chips mt8" id="yt-sites"></div>
       <div id="yt-player" class="mt16 hidden">
         <div class="p-embed"><iframe id="yt-frame" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>
         <div class="note mt8">إن ظهرت رسالة خطأ من يوتيوب، <a id="yt-open" target="_blank" rel="noopener" href="#">افتح الفيديو في يوتيوب مباشرة</a>. التحميل من يوتيوب غير متاح احتراماً لشروط المنصة.</div>
@@ -494,6 +501,8 @@ a{color:var(--gold);text-decoration:none}
         <div class="p-embed" style="aspect-ratio:auto;height:352px"><iframe id="sp-frame" allow="encrypted-media; autoplay" loading="lazy"></iframe></div>
         <div class="note mt8">تشغيل عبر المشغّل الرسمي لسبوتفاي.</div>
       </div>
+      <div class="section-label mt16">أغاني رائجة</div>
+      <div id="mu-trend"></div>
       <div id="mu-results" class="mt16"></div>
     </section>
 
@@ -560,6 +569,7 @@ a{color:var(--gold);text-decoration:none}
           <button class="toolbtn" id="p-sleep" title="مؤقّت النوم">🌙 مؤقّت</button>
           <button class="toolbtn" id="p-eq" title="موازن الصوت">🎚 EQ</button>
           <button class="toolbtn" id="p-pip" title="صورة داخل صورة">🗔 PiP</button>
+          <button class="toolbtn" id="p-full" title="ملء الشاشة">⛶</button>
         </div>
         <div class="eq-panel hidden" id="eq-panel">
           <div class="eq-title">موازن الصوت</div>
@@ -1351,7 +1361,8 @@ async function doYtSearch() {
   }
   box.innerHTML = '<div class="skel"><div class="s-img"></div><div class="s-lines"><i></i><i></i></div></div>'.repeat(3);
   try {
-    const j = await getJSON('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=12&key=' +
+    const ytType = (document.querySelector('#yt-filters .chip.sel') || {}).dataset ? document.querySelector('#yt-filters .chip.sel').dataset.ytf : 'video';
+    const j = await getJSON('https://www.googleapis.com/youtube/v3/search?part=snippet&type=' + ytType + '&maxResults=12&key=' +
       encodeURIComponent(key) + '&q=' + encodeURIComponent(q));
     const items = (j.items || []);
     box.innerHTML = items.length ? items.map(v => {
@@ -1374,6 +1385,60 @@ async function doYtSearch() {
   }
 }
 
+
+/* ---------- YouTube tab: filter chips + platform chips + trending music ---------- */
+const YT_SITES = [
+  { name: 'Google',    url: q => 'https://www.google.com/search?q=' + q },
+  { name: 'TikTok',    url: q => 'https://www.tiktok.com/search?q=' + q },
+  { name: 'Facebook',  url: q => 'https://www.facebook.com/search/videos/?q=' + q },
+  { name: 'Instagram', url: q => 'https://www.instagram.com/web/search/topsearch/?query=' + q },
+  { name: 'SoundCloud',url: q => 'https://soundcloud.com/search?q=' + q },
+  { name: 'Vimeo',     url: q => 'https://vimeo.com/search?q=' + q },
+  { name: 'Twitch',    url: q => 'https://www.twitch.tv/search?term=' + q }
+];
+
+function renderYtChips() {
+  const box = document.querySelector('#yt-sites');
+  if (!box) return;
+  box.innerHTML = YT_SITES.map((p, i) => '<button class="chip" data-ysite="' + i + '">' + p.name + '</button>').join('');
+  $$('#yt-sites .chip').forEach(b => b.onclick = () => {
+    const q = ($('#yt-q').value || '').trim();
+    const p = YT_SITES[+b.dataset.ysite];
+    if (!q) return toast('اكتب كلمة البحث أولاً');
+    window.open(p.url(encodeURIComponent(q)), '_blank', 'noopener');
+  });
+  $$('#yt-filters .chip').forEach(b => b.onclick = () => {
+    $$('#yt-filters .chip').forEach(x => x.classList.toggle('sel', x === b));
+  });
+}
+
+/* Trending music via the user's free YouTube API key (official embed playback only) */
+async function renderTrending() {
+  const box = document.querySelector('#mu-trend');
+  if (!box) return;
+  const key = Store.get('ytkey', '');
+  if (!key) {
+    box.innerHTML = '<div class="note">أضف مفتاح YouTube API المجاني من الإعدادات لعرض الأغاني الرائجة هنا — التشغيل يتم عبر المشغّل الرسمي داخل التطبيق.</div>';
+    return;
+  }
+  box.innerHTML = '<div class="note">جارٍ تحميل الأغاني الرائجة…</div>';
+  try {
+    const j = await getJSON('https://www.googleapis.com/youtube/v3/videos?part=snippet&chart=mostPopular&videoCategoryId=10&regionCode=EG&maxResults=12&key=' + encodeURIComponent(key));
+    const items = (j.items || []);
+    if (!items.length) { box.innerHTML = '<div class="note">لا توجد نتائج حالياً.</div>'; return; }
+    box.innerHTML = items.map(v =>
+      '<div class="result">' +
+        '<img src="' + esc(v.snippet.thumbnails && v.snippet.thumbnails.medium ? v.snippet.thumbnails.medium.url : '') + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">' +
+        '<div class="r-body"><div class="r-title">' + esc(v.snippet.title) + '</div>' +
+        '<div class="r-sub">' + esc(v.snippet.channelTitle || '') + '</div></div>' +
+        '<button class="mini gold" data-tyt="' + esc(v.id) + '">▶</button>' +
+      '</div>'
+    ).join('');
+    $$('#mu-trend [data-tyt]').forEach(b => b.onclick = () => Player.playYouTube(b.dataset.tyt));
+  } catch (e) {
+    box.innerHTML = '<div class="note red">تعذّر تحميل الأغاني الرائجة — تحقق من المفتاح في الإعدادات.</div>';
+  }
+}
 ;
 /* ===== كاسر ميديا — download engine: queue, live progress, IndexedDB library ===== */
 'use strict';
@@ -2107,6 +2172,7 @@ function initSettings() {
   $('#set-save').onclick = () => {
     Store.set('ytkey', $('#set-ytkey').value.trim());
     toast('تم حفظ الإعدادات');
+    renderTrending();
   };
   $('#set-clear-recent').onclick = () => { Store.del('recent'); renderRecent(); toast('تم مسح السجل'); };
   $('#set-clear-lib').onclick = async () => {
@@ -2170,7 +2236,20 @@ document.addEventListener('DOMContentLoaded', () => {
     e.target.value = '';
   });
 
+
+  const pFull = document.querySelector('#p-full');
+  if (pFull) pFull.onclick = () => {
+    const v = document.querySelector('#video');
+    const target = (v && v.style.display === 'block') ? v : document.querySelector('#p-embed-wrap');
+    if (!target) return;
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else if (target.requestFullscreen) target.requestFullscreen().catch(() => toast('ملء الشاشة غير متاح هنا'));
+    else toast('ملء الشاشة غير متاح هنا');
+  };
+
   renderShortcuts();
+  renderYtChips();
+  renderTrending();
   renderRecent();
   renderMore();
   renderQueue();
