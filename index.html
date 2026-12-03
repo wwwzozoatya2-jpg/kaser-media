@@ -1153,10 +1153,9 @@ function openYtSheet(id, url) {
     '</div><div class="f-size">مجاني</div></div>' +
     '<div class="note red mt8">التحميل من يوتيوب غير متاح احتراماً لشروط المنصة وحقوق أصحاب المحتوى.</div>' +
     '<div class="s-actions">' +
-      '<a class="btn red" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=' + esc(id) + '">▶️ تشغيل في يوتيوب</a>' +
-      '<button class="btn ghost" id="sheet-play-yt">تجربة داخل التطبيق</button>' +
-    '</div>' +
-    '<div class="note mt8">التشغيل داخل التطبيق قد لا يعمل عند فتح الملف محلياً — زر يوتيوب يعمل دائماً.</div>'
+      '<button class="btn gold" id="sheet-play-yt">▶️ تشغيل الآن داخل التطبيق</button>' +
+      '<a class="btn ghost" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=' + esc(id) + '">فتح في يوتيوب</a>' +
+    '</div>'
   );
   $('#sheet-play-yt').onclick = () => {
     Sheet.close();
@@ -1745,6 +1744,8 @@ const Downloads = {
   },
 
   remove(qid) {
+    const item = this.queue.find(q => q.qid === qid);
+    if (item && item.status === 'downloading' && item.controller) item.controller.abort();
     this.queue = this.queue.filter(q => q.qid !== qid);
     renderQueue();
   },
@@ -2473,9 +2474,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   renderShortcuts();
   renderYtChips();
-  renderTrending();
   renderRecent();
   renderMore();
+  /* trending lists load lazily on first tab visit (saves the keyless route's quota) */
 
   /* autocomplete suggestions */
   wireSuggest('#q', '#q-suggest', doSearch);
