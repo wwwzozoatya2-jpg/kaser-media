@@ -64,7 +64,7 @@ public class MainActivity extends Activity {
                         + "<p style='color:#93a79c;margin:0 0 24px'>\u062a\u062d\u0642\u0642 \u0645\u0646 \u0627\u0644\u0634\u0628\u0643\u0629 \u062b\u0645 \u062d\u0627\u0648\u0644 \u0645\u062c\u062f\u062f\u0627\u064b</p>"
                         + "<button onclick='location.reload()' style='background:#1ed760;color:#04120a;border:none;border-radius:14px;padding:14px 32px;font-size:17px;font-weight:700'>\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u0645\u062d\u0627\u0648\u0644\u0629</button>"
                         + "</body></html>",
-                        "text/html", "utf-8");
+                        "text/html", "utf-8", null);
                 }
             }
         });
