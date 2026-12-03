@@ -468,7 +468,6 @@ a{color:var(--gold);text-decoration:none}
                placeholder="ابحث أو الصق رابطاً…" autocomplete="off">
         <button class="iconbtn" id="btn-paste" title="لصق من الحافظة">📋</button>
       </div>
-      <div class="suggest hidden" id="q-suggest"></div>
 
       <div class="btnrow">
         <button class="btn gold" id="btn-dl">⬇️ تحميل</button>
@@ -498,13 +497,6 @@ a{color:var(--gold);text-decoration:none}
                placeholder="رابط يوتيوب أو كلمة بحث…" autocomplete="off">
         <button class="iconbtn" id="yt-paste">📋</button>
       </div>
-      <div class="suggest hidden" id="yt-q-suggest"></div>
-      <div class="chips mt8" id="yt-filters">
-        <button class="chip goldline sel" data-ytf="video,playlist,channel">الكل</button>
-        <button class="chip goldline" data-ytf="video">فيديوهات</button>
-        <button class="chip goldline" data-ytf="playlist">القوائم</button>
-        <button class="chip goldline" data-ytf="channel">القنوات</button>
-      </div>
       <div class="chips mt8" id="yt-sites"></div>
       <div id="yt-player" class="mt16 hidden">
         <div class="p-embed"><iframe id="yt-frame" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>
@@ -525,12 +517,11 @@ a{color:var(--gold);text-decoration:none}
                placeholder="أغنية، فنان، أو رابط سبوتفاي…" autocomplete="off">
         <button class="iconbtn" id="mu-paste">📋</button>
       </div>
-      <div class="suggest hidden" id="mu-q-suggest"></div>
       <div id="sp-embed" class="mt16 hidden">
         <div class="p-embed" style="aspect-ratio:auto;height:352px"><iframe id="sp-frame" allow="encrypted-media; autoplay" loading="lazy"></iframe></div>
         <div class="note mt8">تشغيل عبر المشغّل الرسمي لسبوتفاي.</div>
       </div>
-      <div class="section-label mt16">أغاني رائجة</div>
+      <div class="section-label mt16">قوائم مختارة — تشغيل رسمي</div>
       <div id="mu-trend"></div>
       <div id="mu-results" class="mt16"></div>
     </section>
@@ -643,7 +634,7 @@ a{color:var(--gold);text-decoration:none}
           <button class="mini" id="set-clear-lib">🗑</button>
         </div>
       </div>
-      <div class="note mt16" style="text-align:center">كاسر ميديا · إصدار 1.4 · صُنع بعناية</div>
+      <div class="note mt16" style="text-align:center">كاسر ميديا · إصدار 1.5 · صُنع بعناية</div>
     </section>
 
   </main>
@@ -997,6 +988,17 @@ const MORE_SOURCES = [
   { group: 'تحميل مجاني وقانوني', icon: '🎙', name: 'Free Music Archive', desc: 'موسيقى مرخّصة بالمشاع الإبداعي', url: 'https://freemusicarchive.org' }
 ];
 
+/* Curated official YouTube playlists (official playlist embeds). Titles and IDs
+   were verified against YouTube's own listing. */
+const CURATED_PLAYLISTS = [
+  { id: 'PLwg_Ws3mMUxhaUfb17eD7AW45s7vfcb7p', title: 'أفضل وأحدث أغاني عمرو دياب', thumb: 'https://i.ytimg.com/vi/u_G1NCwQZ4E/mqdefault.jpg' },
+  { id: 'PLXLRsD4jOF1uavd89gW_qnze8-T0rMQ7I', title: 'أغاني عمرو دياب — تشكيلة', thumb: 'https://i.ytimg.com/vi/QvDb3YGYfcs/mqdefault.jpg' },
+  { id: 'PLBViZWETSigvk83UT__xY15SarGI8vsBp', title: 'تشكيلة أغاني عمرو دياب', thumb: 'https://i.ytimg.com/vi/GGB5ct6z_8A/mqdefault.jpg' },
+  { id: 'PLrj3EmHhfbtNK4Ytjb3J0d-10ZNKict-k', title: 'عمرو دياب — القديم الجميل', thumb: 'https://i.ytimg.com/vi/DaSH0ZcrK4c/mqdefault.jpg' },
+  { id: 'PLNptSb1YzImA', title: 'أغاني ألبوم عمرو دياب الجديد 2026', thumb: 'https://i.ytimg.com/vi/X0SDduIx0JI/mqdefault.jpg' },
+  { id: 'PLK72jYj93H0Yd1t_iP9caCzYD_aHuDT09', title: 'عمرو دياب كوكتيل', thumb: 'https://i.ytimg.com/vi/8QBpRJgmB6Q/mqdefault.jpg' }
+];
+
 ;
 /* ===== كاسر ميديا — search screen, URL routing, results ===== */
 'use strict';
@@ -1026,7 +1028,11 @@ async function routeUrl(url) {
 
   if (p === 'youtube') {
     const id = ytId(url);
-    if (!id) return toast('تعذّر قراءة رابط يوتيوب');
+    if (!id) {
+      const lm = url.match(/[?&]list=([\w-]+)/);
+      if (lm) { pushRecent(url); playYtPlaylist(lm[1]); return; }
+      return toast('تعذّر قراءة رابط يوتيوب');
+    }
     pushRecent(url);
     return openYtSheet(id, url);
   }
@@ -1361,124 +1367,32 @@ async function doMusicSearch() {
   bindResultButtons(box);
 }
 
-/* ---------- keyless YouTube metadata (read-only search metadata via r.jina.ai reader;
-   playback stays on the official YouTube embed; nothing is ripped or downloaded) ---------- */
-const YT_SP = { 'video,playlist,channel': '', video: '&sp=EgIQAQ%3D%3D', playlist: '&sp=EgIQAw%3D%3D', channel: '&sp=EgIQAg%3D%3D' };
-
-function ytCacheGet(url) {
-  try {
-    const c = JSON.parse(sessionStorage.getItem('ytc:' + url) || 'null');
-    if (c && Date.now() - c.t < 10 * 60 * 1000) return c.d;
-  } catch (e) {}
-  return null;
-}
-function ytCacheSet(url, d) {
-  try { sessionStorage.setItem('ytc:' + url, JSON.stringify({ t: Date.now(), d })); }
-  catch (e) {
-    try {
-      Object.keys(sessionStorage).filter(k => k.startsWith('ytc:')).slice(0, 15)
-        .forEach(k => sessionStorage.removeItem(k));
-      sessionStorage.setItem('ytc:' + url, JSON.stringify({ t: Date.now(), d }));
-    } catch (e2) {}
-  }
-}
-async function ytFetchMarkdown(ytUrl, force) {
-  if (force !== true) { const hit = ytCacheGet(ytUrl); if (hit) return hit; } // event objects are truthy; only literal true forces
-  const ctrl = new AbortController();
-  const to = setTimeout(() => ctrl.abort(), 25000);
-  try {
-    const r = await fetch('https://r.jina.ai/' + ytUrl, { signal: ctrl.signal });
-    if (!r.ok) throw new Error('bad status ' + r.status);
-    const txt = await r.text();
-    ytCacheSet(ytUrl, txt);
-    return txt;
-  } finally { clearTimeout(to); }
-}
-function ytErrorBox(msg, retryFn) {
-  return '<div class="empty"><span class="big">📶</span>' + esc(msg) +
-    '<br><button class="btn gold mt8" id="yt-retry">إعادة المحاولة</button></div>';
-}
-function bindYtRetry(fn) { const b = $('#yt-retry'); if (b) b.onclick = fn; }
-
-function parseYtMarkdown(md) {
-  const out = { videos: [], playlists: [], channels: [] };
-  const seen = new Set();
-  // durations ride on the thumbnail image links: [![Image N](...) 4:01](...watch?v=ID...)
-  const dur = {};
-  md.replace(/\[![^\]]*\]\([^)]*\)\s*(\d{1,2}:\d{2}(?::\d{2})?)\]\(https:\/\/(?:www\.)?youtube\.com\/(?:watch\?v=|shorts\/)([\w-]{11})/g,
-    (m, d, id) => { dur[id] = d; return m; });
-  // channel avatars: [![Image N](yt3 img)](youtube.com/@handle)
-  const ava = {};
-  md.replace(/\[!\[[^\]]*\]\((https:\/\/yt3[^)]*)\)\]\(https:\/\/(?:www\.)?youtube\.com\/(@[\w.%~-]+|channel\/[\w-]+)\)/g,
-    (m, img, handle) => { ava[handle] = img; return m; });
-  const lines = md.split('\n');
-  for (let i = 0; i < lines.length; i++) {
-    const L = lines[i];
-    let m = L.match(/^### \[([^\]]+)\]\((https:\/\/(?:www\.)?youtube\.com\/(?:watch\?v=|shorts\/)[^)\s"]+)/);
-    if (m) {
-      const um = m[2].match(/(?:watch\?v=|shorts\/)([\w-]{11})/);
-      if (!um) continue;
-      const id = um[1];
-      const lm = m[2].match(/[?&]list=([\w-]+)/);
-      if (seen.has(id)) continue;
-      seen.add(id);
-      const title = m[1].trim();
-      if (/^Mix\s*-\s*/i.test(title)) continue; // auto-generated radio mixes
-      let meta = '';
-      for (let j = i + 1; j < Math.min(i + 4, lines.length); j++) {
-        const t = lines[j].trim();
-        if (t && !t.startsWith('[') && !t.startsWith('#') && !t.startsWith('!')) { meta = t; break; }
-      }
-      out.videos.push({ id, title, meta, duration: dur[id] || '', list: lm ? lm[1] : null, thumb: 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg' });
-      continue;
-    }
-    m = L.match(/^### \[([^\]]+)\]\(https:\/\/(?:www\.)?youtube\.com\/playlist\?list=([\w-]+)[^)]*\)/);
-    if (m) {
-      const id = m[2];
-      if (seen.has(id)) continue;
-      seen.add(id);
-      out.playlists.push({ id, title: m[1].trim() });
-      continue;
-    }
-    // channel text links (no ### prefix in channel-filtered results)
-    m = L.match(/^\[([^\]!][^\]]*)\]\(https:\/\/(?:www\.)?youtube\.com\/(@[\w.%~-]+|channel\/[\w-]+)\)\s*$/);
-    if (m) {
-      const handle = m[2];
-      if (seen.has(handle)) continue;
-      seen.add(handle);
-      let txt = m[1];
-      const atIdx = txt.indexOf(' @');
-      let title = atIdx > 0 ? txt.slice(0, atIdx) : txt;
-      const half = Math.floor(title.length / 2);
-      if (title.length > 1 && title.slice(0, half).trim() === title.slice(half).trim()) title = title.slice(0, half).trim();
-      const sm = txt.match(/\u2022?([\d.]+[KMB]?)\s*subscribers/);
-      out.channels.push({ id: handle, title, subs: sm ? sm[1] + ' مشترك' : '', thumb: ava[handle] || '' });
-    }
-  }
-  return out;
-}
-
-function ytVideoRow(v) {
+/* ---------- YouTube tab: official embeds only.
+   No scraping, no unofficial endpoints. Word search needs an approved official
+   key setup; until then the tab shows curated official playlist embeds and
+   plays any pasted link instantly. ---------- */
+function ytEmbedRow(p) {
   return '<div class="result">' +
-    '<div class="r-thumb"><img src="' + esc(v.thumb) + '" loading="lazy" alt="" onerror="this.style.visibility=\'hidden\'">' +
-      (v.duration ? '<span class="r-dur">' + esc(v.duration) + '</span>' : '') + '</div>' +
-    '<div class="r-body"><div class="r-title">' + esc(v.title) + '</div><div class="r-sub">' + esc(v.meta || '') + '</div></div>' +
-    '<div class="r-actions"><button class="mini gold" data-ytid="' + esc(v.id) + '" title="تشغيل داخل التطبيق">▶</button></div>' +
+    '<div class="r-thumb"><img src="' + esc(p.thumb) + '" loading="lazy" alt="" onerror="this.style.visibility=\'hidden\'"></div>' +
+    '<div class="r-body"><div class="r-title">' + esc(p.title) + '</div><div class="r-sub">قائمة رسمية — تُشغَّل بمشغّل يوتيوب الرسمي</div></div>' +
+    '<div class="r-actions"><button class="mini gold" data-plid="' + esc(p.id) + '" title="تشغيل داخل التطبيق">▶</button></div>' +
   '</div>';
 }
 
+function playYtPlaylist(id) {
+  $('#yt-player').classList.remove('hidden');
+  $('#yt-frame').src = 'https://www.youtube-nocookie.com/embed/videoseries?list=' + id + '&rel=0&autoplay=1';
+  $('#yt-open').href = 'https://www.youtube.com/playlist?list=' + id;
+  showTab('youtube');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
 function bindYtRows(box) {
-  $$('[data-ytid]', box).forEach(b => b.onclick = () => {
-    $('#yt-player').classList.remove('hidden');
-    $('#yt-frame').src = 'https://www.youtube-nocookie.com/embed/' + b.dataset.ytid + '?rel=0&autoplay=1';
-    $('#yt-open').href = 'https://www.youtube.com/watch?v=' + b.dataset.ytid;
-    showTab('youtube');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  });
+  $$('[data-plid]', box).forEach(b => b.onclick = () => playYtPlaylist(b.dataset.plid));
 }
 
 /* ---------- YouTube tab ---------- */
-async function doYtSearch(force) {
+async function doYtSearch() {
   const q = $('#yt-q').value.trim();
   if (!q) return toast('اكتب كلمة أو الصق رابطاً');
   if (isUrl(q)) {
@@ -1489,159 +1403,47 @@ async function doYtSearch(force) {
       $('#yt-open').href = 'https://www.youtube.com/watch?v=' + id;
       return;
     }
+    const lm = q.match(/[?&]list=([\w-]+)/);
+    if (lm) { playYtPlaylist(lm[1]); return; }
     return routeUrl(q);
   }
-  hideSuggest();
+  /* word search inside YouTube needs an approved official key setup — announced when ready */
   const box = $('#yt-results');
-  const ytType = (document.querySelector('#yt-filters .chip.sel') || { dataset: {} }).dataset.ytf || 'video';
-  box.innerHTML = '<div class="section-label">نتائج البحث عن «' + esc(q) + '»</div>' +
-    '<div class="skel"><div class="s-img"></div><div class="s-lines"><i></i><i></i></div></div>'.repeat(3);
-  try {
-    const md = await ytFetchMarkdown('https://www.youtube.com/results?search_query=' + encodeURIComponent(q) + (YT_SP[ytType] || ''), force);
-    const r = parseYtMarkdown(md);
-    let html = '<div class="section-label">نتائج البحث عن «' + esc(q) + '»</div>';
-    let n = 0;
-    if (ytType === 'channel') {
-      html += r.channels.length ? r.channels.map(c =>
-        '<div class="result"><div class="r-thumb">' +
-          (c.thumb ? '<img src="' + esc(c.thumb) + '" loading="lazy" alt="" onerror="this.remove()">' : '<span style="font-size:1.6rem">📺</span>') + '</div>' +
-        '<div class="r-body"><div class="r-title">' + esc(c.title) + '</div><div class="r-sub">قناة' + (c.subs ? ' • ' + esc(c.subs) : '') + '</div></div>' +
-        '<div class="r-actions"><a class="mini" target="_blank" rel="noopener" href="https://www.youtube.com/' + esc(c.id) + '">فتح</a></div></div>').join('')
-        : '<div class="empty"><span class="big">📺</span>لا توجد قنوات بهذا الاسم</div>';
-    } else if (ytType === 'playlist') {
-      const plsMap = new Map();
-      r.videos.forEach(v => { if (v.list && !plsMap.has(v.list)) plsMap.set(v.list, { id: v.list, title: v.title }); });
-      r.playlists.forEach(p => { if (!plsMap.has(p.id)) plsMap.set(p.id, p); });
-      const pls = Array.from(plsMap.values()).slice(0, 15);
-      html += pls.length ? pls.map(p =>
-        '<div class="result"><div class="r-thumb"><span style="font-size:1.6rem">🎧</span></div>' +
-        '<div class="r-body"><div class="r-title">' + esc(p.title) + '</div><div class="r-sub">قائمة تشغيل</div></div>' +
-        '<div class="r-actions"><a class="mini" target="_blank" rel="noopener" href="https://www.youtube.com/playlist?list=' + esc(p.id) + '">فتح</a></div></div>').join('')
-        : '<div class="empty"><span class="big">🎧</span>لا توجد قوائم بهذا الاسم</div>';
-    } else {
-      const vids = r.videos.slice(0, 15);
-      html += vids.length ? vids.map(ytVideoRow).join('') : '<div class="empty"><span class="big">▶️</span>لا توجد نتائج</div>';
-    }
-    box.innerHTML = html;
-    bindYtRows(box);
-  } catch (e) {
-    box.innerHTML = ytErrorBox('النتائج تأخرت عن المعتاد — غالباً ضغط مؤقت على الخدمة', () => doYtSearch(true));
-    bindYtRetry(() => doYtSearch(true));
-  }
+  box.innerHTML = '<div class="empty"><span class="big">🔗</span>البحث بالكلمة داخل يوتيوب قريباً<br>الصق رابط فيديو أو قائمة تشغيل في الأعلى وسيُشغَّل فوراً داخل التطبيق</div>' +
+    '<div class="section-label">أو جرّب قائمة مختارة</div>' + CURATED_PLAYLISTS.map(ytEmbedRow).join('');
+  bindYtRows(box);
 }
 
-/* trending on the YouTube tab (shown when no search yet) */
+/* YouTube tab home: curated official playlist embeds (no network needed) */
 let _ytHomeLoaded = false;
-async function loadYtHome(force) {
-  if (_ytHomeLoaded && force !== true) return;
+function loadYtHome() {
+  if (_ytHomeLoaded) return;
   _ytHomeLoaded = true;
   const box = $('#yt-results');
   if (!box) return;
-  box.innerHTML = '<div class="section-label">رائج الآن</div>' +
-    '<div class="skel"><div class="s-img"></div><div class="s-lines"><i></i><i></i></div></div>'.repeat(3);
-  try {
-    const md = await ytFetchMarkdown('https://www.youtube.com/results?search_query=' + encodeURIComponent('ترند') + '&sp=CAM%3D', force);
-    const r = parseYtMarkdown(md);
-    const vids = r.videos.slice(0, 15);
-    box.innerHTML = '<div class="section-label">رائج الآن</div>' +
-      (vids.length ? vids.map(ytVideoRow).join('') : '<div class="empty"><span class="big">▶️</span>لا توجد نتائج</div>');
-    bindYtRows(box);
-  } catch (e) {
-    box.innerHTML = ytErrorBox('تعذّر تحميل الرائج الآن', null);
-    bindYtRetry(() => loadYtHome(true));
-  }
-}
-/* ---------- YouTube tab: filter chips + platform chips + trending music ---------- */
-const YT_SITES = [
-  { name: 'Google',    url: q => 'https://www.google.com/search?q=' + q },
-  { name: 'TikTok',    url: q => 'https://www.tiktok.com/search?q=' + q },
-  { name: 'Facebook',  url: q => 'https://www.facebook.com/search/videos/?q=' + q },
-  { name: 'Instagram', url: q => 'https://www.instagram.com/web/search/topsearch/?query=' + q },
-  { name: 'SoundCloud',url: q => 'https://soundcloud.com/search?q=' + q },
-  { name: 'Vimeo',     url: q => 'https://vimeo.com/search?q=' + q },
-  { name: 'Twitch',    url: q => 'https://www.twitch.tv/search?term=' + q }
-];
-
-function renderYtChips() {
-  const box = document.querySelector('#yt-sites');
-  if (!box) return;
-  box.innerHTML = YT_SITES.map((p, i) => '<button class="chip" data-ysite="' + i + '">' + p.name + '</button>').join('');
-  $$('#yt-sites .chip').forEach(b => b.onclick = () => {
-    const q = ($('#yt-q').value || '').trim();
-    const p = YT_SITES[+b.dataset.ysite];
-    if (!q) return toast('اكتب كلمة البحث أولاً');
-    window.open(p.url(encodeURIComponent(q)), '_blank', 'noopener');
-  });
-  $$('#yt-filters .chip').forEach(b => b.onclick = () => {
-    $$('#yt-filters .chip').forEach(x => x.classList.toggle('sel', x === b));
-  });
+  box.innerHTML = '<div class="section-label">قوائم مختارة — تشغيل رسمي</div>' +
+    CURATED_PLAYLISTS.map(ytEmbedRow).join('');
+  bindYtRows(box);
 }
 
-/* Trending music, keyless (official embed playback only) */
+/* music tab: curated official playlists (no network needed) */
 let _muTrendLoaded = false;
-async function renderTrending(force) {
+function renderTrending(force) {
   const box = document.querySelector('#mu-trend');
   if (!box) return;
   if (_muTrendLoaded && force !== true) return;
   _muTrendLoaded = true;
-  box.innerHTML = '<div class="skel"><div class="s-img"></div><div class="s-lines"><i></i><i></i></div></div>'.repeat(3);
-  try {
-    const md = await ytFetchMarkdown('https://www.youtube.com/results?search_query=' + encodeURIComponent('أغاني رائجة') + '&sp=EgIQAQ%3D%3D', force);
-    const r = parseYtMarkdown(md);
-    const vids = r.videos.slice(0, 12);
-    box.innerHTML = vids.length
-      ? vids.map(v => ytVideoRow(v).replace('data-ytid', 'data-mytid')).join('')
-      : '<div class="empty"><span class="big">🎵</span>لا توجد نتائج حالياً</div>';
-    $$('#mu-trend [data-mytid]').forEach(b => b.onclick = () => Player.playYouTube(b.dataset.mytid));
-  } catch (e) {
-    box.innerHTML = ytErrorBox('تعذّر تحميل الأغاني الرائجة', null);
-    bindYtRetry(() => renderTrending(true));
-  }
+  box.innerHTML = CURATED_PLAYLISTS.map(p => ytEmbedRow(p).replace('data-plid', 'data-mplid')).join('');
+  $$('#mu-trend [data-mplid]').forEach(b => b.onclick = () =>
+    Player.playEmbed({
+      title: 'قائمة يوتيوب مختارة',
+      sub: 'المشغّل الرسمي',
+      src: 'https://www.youtube-nocookie.com/embed/videoseries?list=' + b.dataset.mplid + '&rel=0&autoplay=1',
+      open: 'https://www.youtube.com/playlist?list=' + b.dataset.mplid,
+      kind: 'video'
+    }));
 }
 
-/* ---------- keyless autocomplete (YouTube suggestions over JSONP) ---------- */
-let _sgSeq = 0;
-function ytSuggest(q, cb) {
-  const id = 'sgcb' + (++_sgSeq);
-  const sc = document.createElement('script');
-  const done = (arr) => { try { delete window[id]; } catch (e) {} sc.remove(); cb(arr || []); };
-  window[id] = (data) => done((data && data[1]) || []);
-  sc.onerror = () => done([]);
-  sc.src = 'https://suggestqueries.google.com/complete/search?client=chrome&ds=yt&hl=ar&q=' +
-    encodeURIComponent(q) + '&jsonp=' + id;
-  document.head.appendChild(sc);
-  setTimeout(() => { if (window[id]) done([]); }, 6000);
-}
-
-function hideSuggest() {
-  $$('.suggest').forEach(d => d.classList.add('hidden'));
-}
-
-function wireSuggest(inputSel, boxSel, onSearch) {
-  const inp = $(inputSel), box = $(boxSel);
-  if (!inp || !box) return;
-  let t = null;
-  inp.addEventListener('input', () => {
-    clearTimeout(t);
-    const q = inp.value.trim();
-    if (q.length < 2 || isUrl(q)) { box.classList.add('hidden'); return; }
-    t = setTimeout(() => {
-      ytSuggest(q, (items) => {
-        const list = items.slice(0, 8);
-        if (!list.length || inp.value.trim() !== q) { box.classList.add('hidden'); return; }
-        box.innerHTML = list.map(x => '<button class="sg-item" type="button">🔍 ' + esc(x) + '</button>').join('');
-        box.classList.remove('hidden');
-        $$('.sg-item', box).forEach((b, i) => b.onclick = () => {
-          inp.value = list[i];
-          box.classList.add('hidden');
-          if (onSearch) onSearch();
-        });
-      });
-    }, 300);
-  });
-  inp.addEventListener('blur', () => setTimeout(() => box.classList.add('hidden'), 250));
-  inp.addEventListener('keydown', e => { if (e.key === 'Enter') box.classList.add('hidden'); });
-}
 ;
 /* ===== كاسر ميديا — download engine: queue, live progress, IndexedDB library ===== */
 'use strict';
@@ -2480,15 +2282,9 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   renderShortcuts();
-  renderYtChips();
   renderRecent();
   renderMore();
-  /* trending lists load lazily on first tab visit (saves the keyless route's quota) */
-
-  /* autocomplete suggestions */
-  wireSuggest('#q', '#q-suggest', doSearch);
-  wireSuggest('#yt-q', '#yt-q-suggest', doYtSearch);
-  wireSuggest('#mu-q', '#mu-q-suggest', doMusicSearch);
+  /* curated YouTube playlists render lazily on first tab visit */
   renderQueue();
   renderLibrary();
   initSettings();
