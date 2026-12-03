@@ -149,6 +149,8 @@ a{color:var(--gold);text-decoration:none}
   transition:.2s;
 }
 .chip:active{transform:scale(.95)}
+.chip.on{background:var(--gold);color:#04120a;border-color:transparent;font-weight:800}
+.src-label{color:var(--muted);font-size:.85rem;align-self:center;margin-left:2px}
 .chip.goldline{border-color:var(--line);color:var(--gold-soft)}
 .chip .x{color:var(--muted);font-weight:400;margin-right:2px}
 
@@ -474,7 +476,9 @@ a{color:var(--gold);text-decoration:none}
         <button class="btn ghost" id="btn-browse">🌐 فتح في المتصفح</button>
       </div>
 
-      <div class="section-label">مصادر سريعة</div>
+      <div class="chips mt8" id="src-filters"></div>
+
+      <div class="section-label mt16">مصادر سريعة</div>
       <div class="chips" id="shortcuts"></div>
 
       <div id="recent-wrap" class="hidden">
@@ -634,7 +638,7 @@ a{color:var(--gold);text-decoration:none}
           <button class="mini" id="set-clear-lib">🗑</button>
         </div>
       </div>
-      <div class="note mt16" style="text-align:center">كاسر ميديا · إصدار 1.5 · صُنع بعناية</div>
+      <div class="note mt16" style="text-align:center">كاسر ميديا · إصدار 1.6 · صُنع بعناية</div>
     </section>
 
   </main>
@@ -1017,13 +1021,122 @@ const BLOCKED_NOTE = {
   x:         'التحميل من إكس (تويتر) غير متاح لأنه يخالف شروط المنصة.'
 };
 
+/* ---------- source selector: choose WHERE the word search runs ---------- */
+const SEARCH_SOURCES = [
+  { id: 'all',        name: 'الكل',              ph: 'ابحث أو الصق رابطاً…' },
+  { id: 'archive',    name: 'أرشيف الإنترنت',    ph: 'ابحث في أرشيف الإنترنت…' },
+  { id: 'wikimedia',  name: 'ويكيميديا كومنز',   ph: 'ابحث في ويكيميديا كومنز…' },
+  { id: 'freemusic',  name: 'موسيقى مجانية',     ph: 'ابحث عن موسيقى مجانية…' },
+  { id: 'youtube',    name: 'يوتيوب',            ph: 'الصق رابط يوتيوب…' },
+  { id: 'spotify',    name: 'سبوتفاي',           ph: 'ابحث في سبوتفاي…' },
+  { id: 'soundcloud', name: 'ساوند كلاود',       ph: 'ابحث في ساوند كلاود…' },
+  { id: 'vimeo',      name: 'فيميو',             ph: 'ابحث في فيميو…' },
+  { id: 'twitch',     name: 'تويتش',             ph: 'ابحث في تويتش…' }
+];
+let searchSource = 'all';
+
+function renderSrcFilters() {
+  const box = $('#src-filters');
+  if (!box) return;
+  box.innerHTML = '<span class="src-label">ابحث في:</span>' + SEARCH_SOURCES.map(s =>
+    '<button class="chip' + (s.id === searchSource ? ' on' : '') + '" data-src="' + s.id + '">' + s.name + '</button>').join('');
+  const cur = SEARCH_SOURCES.find(s => s.id === searchSource);
+  if (cur) $('#q').placeholder = cur.ph;
+  $$('[data-src]', box).forEach(b => b.onclick = () => {
+    searchSource = b.dataset.src;
+    renderSrcFilters();
+    const q = $('#q').value.trim();
+    if (q && !isUrl(q)) runScopedSearch(q);
+  });
+}
+
+/* friendly box + one clearly-labeled button that opens the official site's results (never auto-opens) */
+function officialSearchBox(icon, note, btnLabel, url) {
+  return '<div class="empty"><span class="big">' + icon + '</span>' + note + '</div>' +
+    '<div class="btnrow"><a class="btn gold" target="_blank" rel="noopener" href="' + url + '">' + btnLabel + '</a></div>';
+}
+
+async function runScopedSearch(term) {
+  const box = $('#search-results');
+  const enc = encodeURIComponent(term);
+
+  if (searchSource === 'youtube') {
+    box.innerHTML = officialSearchBox('🔗',
+      'البحث بالكلمة داخل يوتيوب قريباً<br>الصق رابط فيديو أو قائمة تشغيل وسيُشغَّل فوراً داخل التطبيق،<br>أو افتح النتائج على موقع يوتيوب الرسمي:',
+      '▶️ فتح النتائج في يوتيوب',
+      'https://www.youtube.com/results?search_query=' + enc);
+    return;
+  }
+  if (searchSource === 'spotify') {
+    box.innerHTML = officialSearchBox('🎵',
+      'البحث في سبوتفاي يتم على موقعهم الرسمي بضغطة واحدة:<br>ولتشغيل أي أغنية داخل التطبيق، الصق رابطها هنا.',
+      '🎵 فتح النتائج في سبوتفاي',
+      'https://open.spotify.com/search/' + enc);
+    return;
+  }
+  if (searchSource === 'soundcloud') {
+    box.innerHTML = officialSearchBox('☁️',
+      'البحث في ساوند كلاود يتم على موقعهم الرسمي بضغطة واحدة:<br>ولتشغيل أي مقطع داخل التطبيق، الصق رابطه هنا.',
+      '☁️ فتح النتائج في ساوند كلاود',
+      'https://soundcloud.com/search?q=' + enc);
+    return;
+  }
+  if (searchSource === 'vimeo') {
+    box.innerHTML = officialSearchBox('🎬',
+      'البحث في فيميو يتم على موقعهم الرسمي بضغطة واحدة:<br>ولتشغيل أي فيديو داخل التطبيق، الصق رابطه هنا.',
+      '🎬 فتح النتائج في فيميو',
+      'https://vimeo.com/search?q=' + enc);
+    return;
+  }
+  if (searchSource === 'twitch') {
+    box.innerHTML = officialSearchBox('📺',
+      'البحث في تويتش يتم على موقعهم الرسمي بضغطة واحدة:<br>ولمشاهدة أي بث داخل التطبيق، الصق رابطه هنا.',
+      '📺 فتح النتائج في تويتش',
+      'https://www.twitch.tv/search?term=' + enc);
+    return;
+  }
+
+  /* in-app official searches: Internet Archive, Wikimedia Commons, free music */
+  box.innerHTML = '<div class="section-label">جارٍ البحث…</div>' +
+    '<div class="skel"><div class="s-img"></div><div class="s-lines"><i></i><i></i></div></div>'.repeat(3);
+
+  if (searchSource === 'archive') {
+    const r = await searchArchive(term, 10).catch(() => []);
+    box.innerHTML = r.length
+      ? '<div class="section-label">أرشيف الإنترنت — محتوى مفتوح</div>' + r.map(archiveRow).join('')
+      : '<div class="empty"><span class="big">🔎</span>لا توجد نتائج في أرشيف الإنترنت<br>جرّب كلمات أخرى</div>';
+    bindResultButtons(box);
+    return;
+  }
+  if (searchSource === 'wikimedia') {
+    const r = await searchWikimedia(term, 10).catch(() => []);
+    box.innerHTML = r.length
+      ? '<div class="section-label">ويكيميديا كومنز — تحميل فوري داخل التطبيق</div>' + r.map(wikimediaRow).join('')
+      : '<div class="empty"><span class="big">🔎</span>لا توجد نتائج في ويكيميديا كومنز<br>جرّب كلمات أخرى</div>';
+    bindResultButtons(box);
+    return;
+  }
+  if (searchSource === 'freemusic') {
+    const [arch, wm] = await Promise.allSettled([searchArchive(term, 10, 'audio'), searchWikimedia(term, 6)]);
+    const aRes = arch.status === 'fulfilled' ? arch.value : [];
+    const wRes = wm.status === 'fulfilled' ? wm.value : [];
+    let html = '';
+    if (aRes.length) html += '<div class="section-label">موسيقى وصوتيات مفتوحة — قابلة للتحميل</div>' + aRes.map(archiveRow).join('');
+    if (wRes.length) html += '<div class="section-label">ويكيميديا كومنز</div>' + wRes.map(wikimediaRow).join('');
+    box.innerHTML = html || '<div class="empty"><span class="big">🎼</span>لا توجد نتائج موسيقى مجانية<br>جرّب كلمات أخرى</div>';
+    bindResultButtons(box);
+    return;
+  }
+  runTextSearch(term, '#search-results');
+}
+
 /* Main entry: run a search or route a pasted link */
 async function doSearch() {
   const q = $('#q').value.trim();
   if (!q) return toast('اكتب كلمة أو الصق رابطاً');
   if (isUrl(q)) return routeUrl(q);
   pushRecent(q);
-  runTextSearch(q, '#search-results');
+  runScopedSearch(q);
 }
 
 /* Route a pasted URL to the right flow */
@@ -2285,6 +2398,7 @@ document.addEventListener('DOMContentLoaded', () => {
     else toast('ملء الشاشة غير متاح هنا');
   };
 
+  renderSrcFilters();
   renderShortcuts();
   renderRecent();
   renderMore();
