@@ -1414,9 +1414,12 @@ function parseYtMarkdown(md) {
   const lines = md.split('\n');
   for (let i = 0; i < lines.length; i++) {
     const L = lines[i];
-    let m = L.match(/^### \[([^\]]+)\]\(https:\/\/(?:www\.)?youtube\.com\/(?:watch\?v=|shorts\/)([\w-]{11})/);
+    let m = L.match(/^### \[([^\]]+)\]\((https:\/\/(?:www\.)?youtube\.com\/(?:watch\?v=|shorts\/)[^)\s"]+)/);
     if (m) {
-      const id = m[2];
+      const um = m[2].match(/(?:watch\?v=|shorts\/)([\w-]{11})/);
+      if (!um) continue;
+      const id = um[1];
+      const lm = m[2].match(/[?&]list=([\w-]+)/);
       if (seen.has(id)) continue;
       seen.add(id);
       const title = m[1].trim();
@@ -1426,7 +1429,7 @@ function parseYtMarkdown(md) {
         const t = lines[j].trim();
         if (t && !t.startsWith('[') && !t.startsWith('#') && !t.startsWith('!')) { meta = t; break; }
       }
-      out.videos.push({ id, title, meta, duration: dur[id] || '', thumb: 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg' });
+      out.videos.push({ id, title, meta, duration: dur[id] || '', list: lm ? lm[1] : null, thumb: 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg' });
       continue;
     }
     m = L.match(/^### \[([^\]]+)\]\(https:\/\/(?:www\.)?youtube\.com\/playlist\?list=([\w-]+)[^)]*\)/);
@@ -1506,7 +1509,11 @@ async function doYtSearch(force) {
         '<div class="r-actions"><a class="mini" target="_blank" rel="noopener" href="https://www.youtube.com/' + esc(c.id) + '">فتح</a></div></div>').join('')
         : '<div class="empty"><span class="big">📺</span>لا توجد قنوات بهذا الاسم</div>';
     } else if (ytType === 'playlist') {
-      html += r.playlists.length ? r.playlists.map(p =>
+      const plsMap = new Map();
+      r.videos.forEach(v => { if (v.list && !plsMap.has(v.list)) plsMap.set(v.list, { id: v.list, title: v.title }); });
+      r.playlists.forEach(p => { if (!plsMap.has(p.id)) plsMap.set(p.id, p); });
+      const pls = Array.from(plsMap.values()).slice(0, 15);
+      html += pls.length ? pls.map(p =>
         '<div class="result"><div class="r-thumb"><span style="font-size:1.6rem">🎧</span></div>' +
         '<div class="r-body"><div class="r-title">' + esc(p.title) + '</div><div class="r-sub">قائمة تشغيل</div></div>' +
         '<div class="r-actions"><a class="mini" target="_blank" rel="noopener" href="https://www.youtube.com/playlist?list=' + esc(p.id) + '">فتح</a></div></div>').join('')
