@@ -52,6 +52,21 @@ public class MainActivity extends Activity {
                 openExternal(url);
                 return true;
             }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, android.webkit.WebResourceError error) {
+                if (request.isForMainFrame()) {
+                    view.loadDataWithBaseURL(HOME_URL,
+                        "<html dir='rtl' lang='ar'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'></head>"
+                        + "<body style='margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0a0d0b;color:#f5efe0;font-family:sans-serif;text-align:center;padding:24px;box-sizing:border-box'>"
+                        + "<div style='font-size:56px'>\uD83D\uDCF6</div>"
+                        + "<h2 style='margin:16px 0 8px'>\u0644\u0627 \u064a\u0648\u062c\u062f \u0627\u062a\u0635\u0627\u0644 \u0628\u0627\u0644\u0625\u0646\u062a\u0631\u0646\u062a</h2>"
+                        + "<p style='color:#93a79c;margin:0 0 24px'>\u062a\u062d\u0642\u0642 \u0645\u0646 \u0627\u0644\u0634\u0628\u0643\u0629 \u062b\u0645 \u062d\u0627\u0648\u0644 \u0645\u062c\u062f\u062f\u0627\u064b</p>"
+                        + "<button onclick='location.reload()' style='background:#1ed760;color:#04120a;border:none;border-radius:14px;padding:14px 32px;font-size:17px;font-weight:700'>\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u0645\u062d\u0627\u0648\u0644\u0629</button>"
+                        + "</body></html>",
+                        "text/html", "utf-8");
+                }
+            }
         });
 
         web.setWebChromeClient(new WebChromeClient() {
